@@ -90,9 +90,12 @@ const elRoundMessage = document.getElementById("round-message");
 // Referencias DOM - Panel de Acciones, Historial y Móvil
 const elDrawerBackdrop = document.getElementById("drawer-backdrop");
 const elActionColumn = document.getElementById("action-column");
+const elActionHeaderRow = document.querySelector(".action-header-row");
 const elMobileDrawerClose = document.getElementById("mobile-drawer-close");
+const elMobileQuickControls = document.getElementById("mobile-quick-controls");
 const elMobileQuickAction = document.getElementById("mobile-quick-action");
 const elMobileQuickReject = document.getElementById("mobile-quick-reject");
+const elMobileQuickRaise = document.getElementById("mobile-quick-raise");
 const elMobileCallsToggle = document.getElementById("mobile-calls-toggle");
 const elMobileCallsToggleLabel = document.getElementById("mobile-calls-toggle-label");
 const elTurnStatus = document.getElementById("turn-status");
@@ -292,7 +295,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
     const esHembraBot = cartaBot.valor === 1 && cartaBot.palo === "bastos";
     const esHembraHum = cartaHumanoEnBaza && cartaHumanoEnBaza.valor === 1 && cartaHumanoEnBaza.palo === "bastos";
 
-    // 1. El Macho mata a La Hembra (épico en cualquier baza, más aún en 3ra)
     if (esMachoBot && esHembraHum) {
         return elegirFraseSinRepetir([
             "Está perfecto, pero acá manda el Macho.",
@@ -302,7 +304,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 2. Ancho bravo mata a un Siete bravo (7 de espadas o 7 de oros)
     if (jerBot >= 13 && (jerHum === 11 || jerHum === 12)) {
         return elegirFraseSinRepetir([
             "Muy lindo ese siete bravo, pero acá hay un ancho.",
@@ -311,7 +312,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 3. Siete de espadas mata a Siete de oros
     if (jerBot === 12 && jerHum === 11) {
         return elegirFraseSinRepetir([
             "Siete por siete... ¡pero el mío es de espadas!",
@@ -320,7 +320,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 4. Matar un Tres en 2da o 3ra baza (o cerrando la mano)
     if (jerHum === 10 && jerBot > 10 && (indiceBaza >= 1 || rondaTerminada)) {
         return elegirFraseSinRepetir([
             "¿Tiraste un tres para asegurar? Mirá esto...",
@@ -329,7 +328,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 5. Tirar el Macho en 3ra baza (definición)
     if (esMachoBot && indiceBaza === 2) {
         return elegirFraseSinRepetir([
             "Guardé el Macho para el postre. Buenas noches.",
@@ -339,7 +337,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 6. Tirar La Hembra en 3ra baza para ganar la mano
     if (esHembraBot && indiceBaza === 2 && rondaTerminada && ganadorRonda === "B") {
         return elegirFraseSinRepetir([
             "La hembra de bastos en tercera... partido liquidado.",
@@ -348,7 +345,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 7. Ganar en 3ra baza dando vuelta una buena carta del jugador
     if (indiceBaza === 2 && rondaTerminada && ganadorRonda === "B" && cartaHumanoEnBaza && jerBot > jerHum && jerHum >= 8) {
         return elegirFraseSinRepetir([
             "¡Te la di vuelta en la última! Qué mano hermosa.",
@@ -358,7 +354,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 8. Empardar con cartas altas (3 o 7 bravo)
     if (cartaHumanoEnBaza && jerBot === jerHum && jerBot >= 10 && !rondaTerminada) {
         return elegirFraseSinRepetir([
             "¡Empardamos! Se puso picante la mesa.",
@@ -366,7 +361,6 @@ function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerm
         ]);
     }
 
-    // 9. Ganar con el 4 de copas
     if (cartaBot.valor === 4 && cartaBot.palo === "copas" && cartaHumanoEnBaza && jerBot > jerHum) {
         return "¡Con el cuatro de copas te la gané! No te lo podés creer.";
     }
@@ -420,7 +414,6 @@ function deducirCartaPorEnvido(cartaJugada, puntosEnvido) {
 }
 
 function generarCharlaNormalCarpincho() {
-    // 1. Deducción matemática si se cantó el primero y el jugador tiró una carta pista
     if (tantosEnvidoReveladosHumano !== null && ultimaCartaJugadaHumano) {
         const pista = deducirCartaPorEnvido(ultimaCartaJugadaHumano, tantosEnvidoReveladosHumano);
         if (pista && Math.random() < 0.78) {
@@ -428,7 +421,6 @@ function generarCharlaNormalCarpincho() {
         }
     }
 
-    // 2. Provocar "el primero" en 1ra vuelta si nadie cantó tantos todavía
     if (juego.resultadosBazas.length === 0 && !juego.estadoEnvido.jugado && Math.random() < 0.45) {
         return elegirFraseSinRepetir([
             "Cantame el primero si querés che, y te lo subo.",
@@ -438,7 +430,6 @@ function generarCharlaNormalCarpincho() {
         ]);
     }
 
-    // 3. Provocar "el segundo" en 2da vuelta si todavía no se subió la apuesta
     if (juego.resultadosBazas.length === 1 && juego.estadoTruco.nivel === 0 && Math.random() < 0.48) {
         return elegirFraseSinRepetir([
             "Cantame el segundo si te animás...",
@@ -448,7 +439,6 @@ function generarCharlaNormalCarpincho() {
         ]);
     }
 
-    // 4. Comentarios sobre la última carta del jugador
     if (ultimaCartaJugadaHumano && Math.random() < 0.42) {
         const c = ultimaCartaJugadaHumano;
         if (c.valor === 1 && (c.palo === "espadas" || c.palo === "bastos")) {
@@ -468,7 +458,6 @@ function generarCharlaNormalCarpincho() {
         }
     }
 
-    // 5. Charla general según marcador o clima de mesa (42% de probabilidad)
     if (Math.random() > 0.42) return null;
 
     const candidatos = [
@@ -1141,42 +1130,89 @@ function crearFilaEnvido(subidasDisponibles, onSelect) {
     return row;
 }
 
-function actualizarToggleMenuMovil({ texto, clase = "" }) {
-    if (elMobileCallsToggleLabel) {
-        elMobileCallsToggleLabel.textContent = texto;
+/**
+ * Configura la barra inferior en móvil según el estado exacto de la jugada:
+ * - Turno libre sin cantos pendientes -> Solo desplegable "Cantos ▲"
+ * - Truco / Retruco / Real Envido pendiente -> 3 botones directos (Quiero, No quiero, Subida), sin desplegable
+ * - Vale cuatro / Falta Envido pendiente -> 2 botones directos (Quiero, No quiero), sin desplegable
+ * - Envido pendiente con múltiples subidas -> Quiero, No quiero + desplegable "Subir envido ▲"
+ */
+function configurarBarraMovil({
+    apilado = false,
+    gridClase = "",
+    accionPrincipal = null,
+    accionRechazo = null,
+    accionSubida = null,
+    mostrarDesplegable = true,
+    textoDesplegable = "Cantos",
+    claseDesplegable = ""
+}) {
+    if (elActionHeaderRow) {
+        elActionHeaderRow.classList.toggle("is-stacked", apilado);
     }
-    if (elMobileCallsToggle) {
-        elMobileCallsToggle.className = `mobile-menu-toggle ${clase}`.trim();
+    if (elMobileQuickControls) {
+        elMobileQuickControls.className = `mobile-quick-controls ${gridClase}`.trim();
     }
-}
 
-function actualizarBotonRapidoMovil(config, rejectConfig = null) {
+    const bloqueado = estaBloqueadaInteraccion();
+
     if (elMobileQuickAction) {
-        if (!config || estaBloqueadaInteraccion()) {
+        if (!accionPrincipal || bloqueado) {
             elMobileQuickAction.hidden = true;
             elMobileQuickAction.onclick = null;
         } else {
             elMobileQuickAction.hidden = false;
-            elMobileQuickAction.textContent = config.texto;
-            elMobileQuickAction.className = `mobile-quick-btn ${config.clase || ""}`.trim();
+            elMobileQuickAction.textContent = accionPrincipal.texto;
+            elMobileQuickAction.className = `mobile-quick-btn ${accionPrincipal.clase || ""}`.trim();
             elMobileQuickAction.onclick = () => {
                 cerrarDrawersMovil();
-                config.onClick();
+                accionPrincipal.onClick();
             };
         }
     }
 
     if (elMobileQuickReject) {
-        if (!rejectConfig || estaBloqueadaInteraccion()) {
+        if (!accionRechazo || bloqueado) {
             elMobileQuickReject.hidden = true;
             elMobileQuickReject.onclick = null;
         } else {
             elMobileQuickReject.hidden = false;
-            elMobileQuickReject.textContent = rejectConfig.texto || "No quiero";
+            elMobileQuickReject.textContent = accionRechazo.texto || "No quiero";
+            elMobileQuickReject.className = "mobile-quick-btn is-reject";
             elMobileQuickReject.onclick = () => {
                 cerrarDrawersMovil();
-                rejectConfig.onClick();
+                accionRechazo.onClick();
             };
+        }
+    }
+
+    if (elMobileQuickRaise) {
+        if (!accionSubida || bloqueado) {
+            elMobileQuickRaise.hidden = true;
+            elMobileQuickRaise.onclick = null;
+        } else {
+            elMobileQuickRaise.hidden = false;
+            elMobileQuickRaise.textContent = accionSubida.texto;
+            elMobileQuickRaise.className = `mobile-quick-btn ${accionSubida.clase || "is-raise-truco"}`.trim();
+            elMobileQuickRaise.onclick = () => {
+                cerrarDrawersMovil();
+                accionSubida.onClick();
+            };
+        }
+    }
+
+    if (elMobileCallsToggle) {
+        if (!mostrarDesplegable) {
+            elMobileCallsToggle.hidden = true;
+            if (elActionColumn && elActionColumn.classList.contains("is-open")) {
+                cerrarDrawersMovil();
+            }
+        } else {
+            elMobileCallsToggle.hidden = false;
+            elMobileCallsToggle.className = `mobile-menu-toggle ${claseDesplegable}`.trim();
+            if (elMobileCallsToggleLabel) {
+                elMobileCallsToggleLabel.textContent = textoDesplegable;
+            }
         }
     }
 }
@@ -1186,12 +1222,17 @@ function renderBotonesCanto() {
     const deshabilitado = estaBloqueadaInteraccion() || juego.partidaTerminada;
 
     if (juego.partidaTerminada) {
-        actualizarToggleMenuMovil({ texto: "Opciones" });
-        actualizarBotonRapidoMovil({
-            texto: "Jugar de nuevo",
-            clase: "is-green",
-            onClick: reiniciarPartida
-        }, null);
+        configurarBarraMovil({
+            apilado: true,
+            gridClase: "is-grid-1",
+            accionPrincipal: {
+                texto: "Jugar de nuevo",
+                clase: "is-green",
+                onClick: reiniciarPartida
+            },
+            mostrarDesplegable: false
+        });
+
         elCalls.insertAdjacentHTML("beforeend", `<p class="section-kicker">PARTIDA FINALIZADA</p>`);
         const btnReset = document.createElement("button");
         btnReset.type = "button";
@@ -1216,22 +1257,62 @@ function renderBotonesCanto() {
             { tipo: "FALTA_ENVIDO", titulo: "Falta", sub: "Falta" }
         ].filter(s => esCantoEnvidoValido(cantos, s.tipo));
 
-        const puedeSubirEnvido = subidas.length > 0;
-        actualizarToggleMenuMovil({
-            texto: puedeSubirEnvido ? "Subir envido" : "Opciones",
-            clase: puedeSubirEnvido ? "is-raise-envido" : "is-urgent-options"
-        });
-        actualizarBotonRapidoMovil(
-            {
-                texto: "Quiero",
-                clase: "is-gold",
-                onClick: () => onResponderEnvido("aceptar")
-            },
-            {
-                texto: "No quiero",
-                onClick: () => onResponderEnvido("rechazar")
-            }
-        );
+        if (subidas.length > 1) {
+            // Cantó Envido -> Quiero, No quiero y menú desplegable "Subir envido"
+            configurarBarraMovil({
+                apilado: true,
+                gridClase: "is-grid-dropdown",
+                accionPrincipal: {
+                    texto: "Quiero",
+                    clase: "is-gold",
+                    onClick: () => onResponderEnvido("aceptar")
+                },
+                accionRechazo: {
+                    texto: "No quiero",
+                    onClick: () => onResponderEnvido("rechazar")
+                },
+                mostrarDesplegable: true,
+                textoDesplegable: "Subir envido",
+                claseDesplegable: "is-raise-envido"
+            });
+        } else if (subidas.length === 1) {
+            // Cantó Real Envido -> 3 botones directos sin desplegable: Quiero, No quiero, Falta envido
+            configurarBarraMovil({
+                apilado: true,
+                gridClase: "is-grid-3",
+                accionPrincipal: {
+                    texto: "Quiero",
+                    clase: "is-gold",
+                    onClick: () => onResponderEnvido("aceptar")
+                },
+                accionRechazo: {
+                    texto: "No quiero",
+                    onClick: () => onResponderEnvido("rechazar")
+                },
+                accionSubida: {
+                    texto: "Falta envido",
+                    clase: "is-raise-envido",
+                    onClick: () => onResponderEnvido("subir", "FALTA_ENVIDO")
+                },
+                mostrarDesplegable: false
+            });
+        } else {
+            // Cantó Falta Envido -> 2 botones directos sin desplegable: Quiero, No quiero
+            configurarBarraMovil({
+                apilado: true,
+                gridClase: "is-grid-2",
+                accionPrincipal: {
+                    texto: "Quiero",
+                    clase: "is-gold",
+                    onClick: () => onResponderEnvido("aceptar")
+                },
+                accionRechazo: {
+                    texto: "No quiero",
+                    onClick: () => onResponderEnvido("rechazar")
+                },
+                mostrarDesplegable: false
+            });
+        }
 
         const group = document.createElement("div");
         group.className = "call-group";
@@ -1265,7 +1346,7 @@ function renderBotonesCanto() {
         group.appendChild(pair);
         elCalls.appendChild(group);
 
-        if (puedeSubirEnvido) {
+        if (subidas.length > 0) {
             const subGroup = document.createElement("div");
             subGroup.className = "call-group";
             subGroup.innerHTML = `<p class="section-kicker">REDOBLAR LOS TANTOS</p>`;
@@ -1280,22 +1361,46 @@ function renderBotonesCanto() {
         const nivel = juego.estadoTruco.nivel;
         const puedeSubirTrucoResp = nivel < 3;
         const nombresSubida = { 1: "¡Quiero retruco!", 2: "¡Quiero vale cuatro!" };
+        const etiquetaSubidaMovil = { 1: "Retruco", 2: "Vale cuatro" };
 
-        actualizarToggleMenuMovil({
-            texto: puedeSubirTrucoResp ? "Subir truco" : "Opciones",
-            clase: puedeSubirTrucoResp ? "is-raise-truco" : "is-urgent-options"
-        });
-        actualizarBotonRapidoMovil(
-            {
-                texto: "Quiero",
-                clase: "is-green",
-                onClick: () => onResponderTruco("aceptar")
-            },
-            {
-                texto: "No quiero",
-                onClick: () => onResponderTruco("rechazar")
-            }
-        );
+        if (puedeSubirTrucoResp) {
+            // Truco o Retruco -> 3 botones directos sin desplegable: Quiero, No quiero y Retruco / Vale cuatro
+            configurarBarraMovil({
+                apilado: true,
+                gridClase: "is-grid-3",
+                accionPrincipal: {
+                    texto: "Quiero",
+                    clase: "is-green",
+                    onClick: () => onResponderTruco("aceptar")
+                },
+                accionRechazo: {
+                    texto: "No quiero",
+                    onClick: () => onResponderTruco("rechazar")
+                },
+                accionSubida: {
+                    texto: etiquetaSubidaMovil[nivel],
+                    clase: "is-raise-truco",
+                    onClick: () => onResponderTruco("subir")
+                },
+                mostrarDesplegable: false
+            });
+        } else {
+            // Vale cuatro -> 2 botones directos sin desplegable: Quiero y No quiero
+            configurarBarraMovil({
+                apilado: true,
+                gridClase: "is-grid-2",
+                accionPrincipal: {
+                    texto: "Quiero",
+                    clase: "is-green",
+                    onClick: () => onResponderTruco("aceptar")
+                },
+                accionRechazo: {
+                    texto: "No quiero",
+                    onClick: () => onResponderTruco("rechazar")
+                },
+                mostrarDesplegable: false
+            });
+        }
 
         const group = document.createElement("div");
         group.className = "call-group";
@@ -1354,8 +1459,14 @@ function renderBotonesCanto() {
         return;
     }
 
-    // 3. TURNO NORMAL DEL JUGADOR O ESPERA
-    actualizarToggleMenuMovil({ texto: "Cantos", clase: "" });
+    // 3. TURNO NORMAL DEL JUGADOR O ESPERA (Solo aparece el desplegable "Cantos")
+    configurarBarraMovil({
+        apilado: false,
+        gridClase: "",
+        mostrarDesplegable: true,
+        textoDesplegable: "Cantos",
+        claseDesplegable: ""
+    });
 
     const puedeCantarEnvido =
         esTurnoHumano &&
@@ -1369,22 +1480,6 @@ function renderBotonesCanto() {
         !juego.estadoTruco.pendiente &&
         !juego.estadoEnvido.pendiente &&
         (juego.estadoTruco.nivel === 0 || juego.estadoTruco.equipoQuePuedeSubir === "A");
-
-    if (puedeSubirTruco && juego.estadoTruco.nivel === 0) {
-        actualizarBotonRapidoMovil({
-            texto: "Truco",
-            clase: "is-green",
-            onClick: () => onCantarTruco()
-        }, null);
-    } else if (puedeCantarEnvido) {
-        actualizarBotonRapidoMovil({
-            texto: "Envido",
-            clase: "is-gold",
-            onClick: () => onCantarEnvido("ENVIDO")
-        }, null);
-    } else {
-        actualizarBotonRapidoMovil(null, null);
-    }
 
     if (puedeCantarEnvido) {
         const envGroup = document.createElement("div");

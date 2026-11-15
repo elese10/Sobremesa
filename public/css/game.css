@@ -2058,7 +2058,8 @@ body.game-page {
         gap: 8px;
     }
 
-    .action-column.is-urgent .action-header-row {
+    .action-column.is-urgent .action-header-row,
+    .action-header-row.is-stacked {
         flex-direction: column;
         align-items: stretch;
         gap: 7px;
@@ -2086,23 +2087,43 @@ body.game-page {
         gap: 6px;
     }
 
-    .action-column.is-urgent .mobile-quick-controls {
+    .mobile-quick-controls.is-grid-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        width: 100%;
+        gap: 6px;
+    }
+
+    .mobile-quick-controls.is-grid-dropdown {
         display: grid;
         grid-template-columns: 1fr 1fr auto;
         width: 100%;
         gap: 6px;
     }
 
+    .mobile-quick-controls.is-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+        gap: 6px;
+    }
+
+    .mobile-quick-controls.is-grid-1 {
+        display: grid;
+        grid-template-columns: 1fr;
+        width: 100%;
+    }
+
     .mobile-quick-btn,
     .mobile-menu-toggle {
         height: 36px;
-        padding: 0 11px;
+        padding: 0 10px;
         border-radius: 10px;
         border: 1px solid rgba(244, 239, 226, 0.24);
         background: rgba(255, 255, 255, 0.08);
         color: var(--cream);
         font-family: var(--font-sans);
-        font-size: 0.77rem;
+        font-size: 0.76rem;
         font-weight: 700;
         cursor: pointer;
         display: inline-flex;
@@ -2136,22 +2157,22 @@ body.game-page {
         color: #ffd7cf;
     }
 
-    .mobile-menu-toggle.is-raise-envido {
-        background: linear-gradient(135deg, rgba(226, 169, 59, 0.36) 0%, rgba(168, 114, 16, 0.3) 100%);
-        border-color: #f3c45d;
-        color: #fff3d1;
-    }
-
-    .mobile-menu-toggle.is-raise-truco {
-        background: linear-gradient(135deg, rgba(224, 134, 42, 0.42) 0%, rgba(168, 78, 22, 0.36) 100%);
+    .mobile-quick-btn.is-raise-truco {
+        background: linear-gradient(135deg, rgba(224, 134, 42, 0.44) 0%, rgba(168, 78, 22, 0.38) 100%);
         border-color: #f6ad55;
         color: #fff2dc;
     }
 
-    .mobile-menu-toggle.is-urgent-options {
-        background: rgba(244, 239, 226, 0.14);
-        border-color: rgba(226, 169, 59, 0.55);
-        color: #ffe8b8;
+    .mobile-quick-btn.is-raise-envido {
+        background: linear-gradient(135deg, rgba(226, 169, 59, 0.38) 0%, rgba(168, 114, 16, 0.32) 100%);
+        border-color: #f3c45d;
+        color: #fff3d1;
+    }
+
+    .mobile-menu-toggle.is-raise-envido {
+        background: linear-gradient(135deg, rgba(226, 169, 59, 0.36) 0%, rgba(168, 114, 16, 0.3) 100%);
+        border-color: #f3c45d;
+        color: #fff3d1;
     }
 
     .mobile-toggle-arrow {
