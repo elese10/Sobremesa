@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#102d26">
+    <meta name="theme-color" content="#0f2b24">
     <title>La mesa · Sobremesa</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,23 +16,26 @@
             <a class="brand" href="index.html">Sobremesa</a>
             <span class="header-divider" aria-hidden="true"></span>
             <span class="mode-label">Contra la máquina</span>
-            <button type="button" class="difficulty-badge-btn" id="header-difficulty-btn" title="Cambiar dificultad de Carpincho">
-                <span class="diff-dot" aria-hidden="true"></span>
-                <span id="header-difficulty-label">Difícil</span>
-                <span aria-hidden="true">▾</span>
-            </button>
         </div>
+
         <span class="match-rules">MANO A MANO <b>·</b> A 30 <b>·</b> SIN FLOR</span>
-        <a class="exit-link" href="index.html">
-            <img src="../src/img/assets/icon-logout.svg" alt="">
-            <span>Salir</span>
-        </a>
+
+        <div class="header-right">
+            <button type="button" class="header-tool-btn" id="rules-btn" aria-haspopup="dialog" aria-controls="rules-modal">
+                <span class="tool-icon" aria-hidden="true">?</span>
+                <span>Jerarquía</span>
+            </button>
+            <a class="exit-link" href="index.html">
+                <img src="../src/img/assets/icon-logout.svg" alt="">
+                <span>Salir</span>
+            </a>
+        </div>
     </header>
 
     <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
 
     <main class="game-layout">
-        <!-- ANOTADOR DE TANTOS (SIDEBAR EN DESKTOP / BARRA + DESPLEGABLE EN MÓVIL) -->
+        <!-- COLUMNA 1 (IZQUIERDA): ANOTADOR SOLO Y CENTRADO -->
         <aside class="score-column" id="score-column" aria-label="Anotador de tantos">
             <button type="button" class="mobile-score-strip" id="mobile-score-toggle" aria-expanded="false" aria-controls="score-card-panel">
                 <span class="mss-player">
@@ -89,10 +92,22 @@
                     <span>0—15 · malas</span>
                     <span>15—30 · buenas</span>
                 </div>
+
+                <div class="score-round-strip" aria-label="Progreso de la mano actual">
+                    <div class="srs-left">
+                        <strong id="meta-hand-number">Mano #1</strong>
+                        <span class="srs-mano-tag" id="meta-mano-pill">Sos mano</span>
+                    </div>
+                    <div class="meta-bazas-dots" id="meta-bazas-dots" aria-label="Ganador de cada baza">
+                        <span class="baza-dot" data-baza="0" title="Primera">1ra</span>
+                        <span class="baza-dot" data-baza="1" title="Segunda">2da</span>
+                        <span class="baza-dot" data-baza="2" title="Tercera">3ra</span>
+                    </div>
+                </div>
             </section>
         </aside>
 
-        <!-- MESA DE TRUCO -->
+        <!-- COLUMNA 2 (CENTRO): MESA SIEMPRE CENTRADA -->
         <section class="table-scene" aria-label="Mesa de truco">
             <div class="table-topper">
                 <div class="capy-stage">
@@ -127,6 +142,14 @@
                 </div>
                 <div class="table-stitch" aria-hidden="true"></div>
 
+                <!-- CARTELITO EN LA MESA CON LOS TANTOS EN JUEGO -->
+                <div class="table-stakes-plaque" id="table-stakes-badge" aria-live="polite">
+                    <span class="plaque-dot" aria-hidden="true"></span>
+                    <span class="plaque-label" id="table-stakes-label">MANO SIMPLE</span>
+                    <span class="plaque-sep" aria-hidden="true">·</span>
+                    <strong class="plaque-value" id="table-stakes-value">1 tanto</strong>
+                </div>
+
                 <div class="table-center">
                     <div class="table-cards" id="table-cards" aria-label="Cartas jugadas en la mesa"></div>
                     <p class="round-message" id="round-message" aria-live="polite"></p>
@@ -157,38 +180,15 @@
             </div>
         </section>
 
-        <!-- PANEL DE ACCIONES (SIDEBAR EN DESKTOP / DOCK + MENÚ DESPLEGABLE EN MÓVIL) -->
+        <!-- COLUMNA 3 (DERECHA): ESTADO Y CONTROLES DE LA MANO -->
         <aside class="action-column" id="action-column" aria-label="Acciones de la mano">
-            <!-- Menú desplegable hacia arriba en móviles -->
-            <div class="action-drawer-body" id="action-drawer-body">
-                <div class="mobile-drawer-head">
-                    <span>Cantos y opciones</span>
-                    <button type="button" class="mobile-drawer-close" id="mobile-drawer-close" aria-label="Cerrar menú de cantos">Listo ▾</button>
-                </div>
-
-                <section class="calls" aria-label="Cantos disponibles"></section>
-
-                <div class="panel-divider bottom-divider"></div>
-
-                <button type="button" class="fold-button">
-                    <span><img src="../src/img/assets/icon-flag.svg" alt="">Irse al mazo</span>
-                    <small>Cedés la mano · <b>1</b> tanto</small>
-                </button>
-            </div>
-
-            <!-- Barra principal siempre visible (arriba en desktop, abajo en móvil) -->
             <div class="action-header-row">
                 <section class="turn-status" id="turn-status">
-                    <img src="../src/img/assets/turn-dot.svg" alt="">
-                    <div>
+                    <span class="turn-indicator" aria-hidden="true"></span>
+                    <div class="turn-copy">
                         <h1 id="turn-title">Es tu turno</h1>
                         <p id="turn-caption">Primera vuelta · sos mano</p>
                     </div>
-                </section>
-
-                <section class="hand-value">
-                    <span>EN JUEGO</span>
-                    <strong id="hand-value">1 tanto</strong>
                 </section>
 
                 <div class="mobile-quick-controls">
@@ -199,15 +199,44 @@
                     </button>
                 </div>
             </div>
+
+            <div class="action-drawer-body" id="action-drawer-body">
+                <div class="mobile-drawer-head">
+                    <span>Cantos y opciones</span>
+                    <button type="button" class="mobile-drawer-close" id="mobile-drawer-close" aria-label="Cerrar menú de cantos">Listo ▾</button>
+                </div>
+
+                <div class="action-scroll-area">
+                    <section class="calls" aria-label="Cantos disponibles"></section>
+
+                    <!-- MENÚ DESPLEGABLE: HISTORIAL DE LA MANO -->
+                    <details class="hand-log-accordion" id="hand-log-details">
+                        <summary class="hand-log-summary">
+                            <span>Historial de la mano</span>
+                            <span class="log-badge" id="hand-log-count">0</span>
+                        </summary>
+                        <ul class="hand-log-list" id="hand-log-list">
+                            <li class="log-empty">Todavía no hubo jugadas en esta mano.</li>
+                        </ul>
+                    </details>
+                </div>
+
+                <div class="panel-footer">
+                    <button type="button" class="fold-button">
+                        <span><img src="../src/img/assets/icon-flag.svg" alt="">Irse al mazo</span>
+                        <small>Cede <b>1</b> tanto</small>
+                    </button>
+                </div>
+            </div>
         </aside>
     </main>
 
-    <!-- MODAL DE SELECCIÓN DE DIFICULTAD AL ENTRAR -->
+    <!-- MODAL DE SELECCIÓN DE DIFICULTAD -->
     <div class="modal-backdrop" id="difficulty-modal" role="dialog" aria-modal="true" aria-labelledby="difficulty-modal-title">
-        <div class="difficulty-modal-card">
+        <div class="sobremesa-modal-card difficulty-modal-card">
             <span class="modal-kicker">MESA MANO A MANO · A 30 PUNTOS</span>
             <h2 class="modal-title" id="difficulty-modal-title">Nivel de dificultad</h2>
-            <p class="modal-subtitle">Elige cómo jugará Carpincho antes de repartir las cartas.</p>
+            <p class="modal-subtitle">Elegí cómo jugará Carpincho antes de repartir las cartas.</p>
 
             <div class="difficulty-options" role="radiogroup" aria-label="Seleccionar dificultad">
                 <button type="button" class="diff-option-card" data-select-diff="normal" role="radio" aria-checked="false">
@@ -223,7 +252,7 @@
                         <strong>Difícil</strong>
                         <span class="diff-tag tag-dificil">Táctico</span>
                     </div>
-                    <p>Guarda sus cartas altas para sorprender, detecta cuando intentas engañarlo y presiona en los puntos finales.</p>
+                    <p>Guarda sus cartas altas para sorprender, detecta cuando intentás engañarlo y presiona en los puntos finales.</p>
                 </button>
 
                 <button type="button" class="diff-option-card" data-select-diff="muy_dificil" role="radio" aria-checked="false">
@@ -243,7 +272,7 @@
 
     <!-- MODAL DE RESULTADO DEL ENVIDO -->
     <div class="modal-backdrop" id="envido-modal" role="dialog" aria-modal="true" aria-labelledby="envido-modal-title" hidden>
-        <div class="envido-modal-card" id="envido-modal-card">
+        <div class="sobremesa-modal-card envido-modal-card" id="envido-modal-card">
             <button type="button" class="modal-close-btn" id="envido-modal-close" aria-label="Cerrar ventana">&times;</button>
             <span class="modal-kicker" id="envido-modal-chain">ENVIDO</span>
             <h2 class="modal-title" id="envido-modal-title">¡Ganaste el envido!</h2>
@@ -268,6 +297,34 @@
             <div class="envido-award-pill" id="envido-modal-award">+2 tantos para vos</div>
         </div>
     </div>
+
+    <!-- MODAL DE JERARQUÍA Y REGLAS RÁPIDAS -->
+    <div class="modal-backdrop" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>
+        <div class="sobremesa-modal-card rules-modal-card">
+            <button type="button" class="modal-close-btn" id="rules-modal-close" aria-label="Cerrar guía">&times;</button>
+            <span class="modal-kicker">AYUDA DE MESA</span>
+            <h2 class="modal-title" id="rules-modal-title">Jerarquía de cartas</h2>
+            <p class="modal-subtitle">Ordenadas de mayor a menor fuerza en el Truco.</p>
+
+            <ol class="hierarchy-list">
+                <li class="is-top"><span>1º</span><strong>Ancho de Espadas</strong><small>La más alta</small></li>
+                <li class="is-top"><span>2º</span><strong>Ancho de Bastos</strong><small>La hembra</small></li>
+                <li class="is-top"><span>3º</span><strong>Siete de Espadas</strong><small>Brava</small></li>
+                <li class="is-top"><span>4º</span><strong>Siete de Oros</strong><small>Brava</small></li>
+                <li><span>5º</span><strong>Todos los Tres (3)</strong><small>Empardan entre sí</small></li>
+                <li><span>6º</span><strong>Todos los Dos (2)</strong><small>Empardan entre sí</small></li>
+                <li><span>7º</span><strong>Anchos falsos (1 de Copa y Oro)</strong><small>Empardan entre sí</small></li>
+                <li><span>8º</span><strong>Figuras: 12, 11 y 10</strong><small>En ese orden</small></li>
+                <li><span>9º</span><strong>Sietes falsos (Copa y Basto), 6, 5 y 4</strong><small>El 4 es la menor</small></li>
+            </ol>
+
+            <div class="rules-tip-box">
+                <strong>¿Cómo se cuenta el Envido?</strong>
+                <p>Si tenés 2 cartas del mismo palo, sumás sus valores + 20 (las figuras 10, 11 y 12 valen 0). Si son de distinto palo, vale la carta más alta.</p>
+            </div>
+        </div>
+    </div>
+
     <script src="../src/engine/cards.js"></script>
     <script src="../src/engine/rules.js"></script>
     <script src="../src/engine/game.js"></script>

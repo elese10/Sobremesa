@@ -23,6 +23,7 @@
             detectarTrampas: false,
             pescaSegunda: false,
             dormirAnchoPrimera: false,
+            planificacionPrimera: false,
             endgameDesesperado: false,
             farolApertura: false,
             envidoEncadenado: false,
@@ -31,12 +32,13 @@
             ajusteAgresividad: 0
         },
         dificil: {
-            iteracionesMonteCarlo: 320,
+            iteracionesMonteCarlo: 340,
             usarMemoriaMultipartida: false,
             priorSuavizado: 5.0,
             detectarTrampas: true,
             pescaSegunda: true,
             dormirAnchoPrimera: true,
+            planificacionPrimera: true,
             endgameDesesperado: true,
             farolApertura: true,
             envidoEncadenado: true,
@@ -51,6 +53,7 @@
             detectarTrampas: true,
             pescaSegunda: true,
             dormirAnchoPrimera: true,
+            planificacionPrimera: true,
             endgameDesesperado: true,
             farolApertura: true,
             envidoEncadenado: true,
@@ -100,7 +103,6 @@
             p.trucosShowdowns +
             p.trucosRecibidos;
 
-        // Si reinició temprano sin jugar casi nada, no contamina el historial
         if (!partidaCompleta && muestrasTotales < 3) return;
         if (muestrasTotales === 0) return;
 
@@ -219,7 +221,6 @@
         if (jugadasRivalBazaActual.length > 0) {
             const fuerzaCarta = obtenerFuerza(jugadasRivalBazaActual[0].carta);
 
-            // En dificultad Normal no detecta trampas: toma cualquier carta <= 4 como debilidad literal
             if (!cfg.detectarTrampas) {
                 if (fuerzaCarta <= 4) rivalDebil = true;
                 return { rivalDebil, posibleTrampa: false };
@@ -268,7 +269,6 @@
         const perfil = obtenerPerfilRival(juego);
         const { rivalDebil, posibleTrampa } = evaluarLecturaMesaRival(juego, bot.equipo);
 
-        // MODO 1: Responder canto de Envido del humano
         if (modoRespuesta) {
             const puntosSiRechaza = calcularPuntosEnvido(cantos, true, juego.puntos, juego.limitePuntos);
             const puntosSiAcepta = calcularPuntosEnvido(cantos, false, juego.puntos, juego.limitePuntos);
@@ -329,7 +329,6 @@
             return { tipo: "RESPONDER_ENVIDO", accion: "rechazar" };
         }
 
-        // MODO 2: Iniciar canto de Envido en primera baza
         if (juego.resultadosBazas.length > 0 || juego.estadoEnvido.jugado || juego.estadoEnvido.pendiente) {
             return null;
         }
@@ -393,6 +392,18 @@
         const perfil = obtenerPerfilRival(juego);
         const { rivalDebil, posibleTrampa } = evaluarLecturaMesaRival(juego, bot.equipo);
 
+        // Detectar si el rival acaba de quemar una carta muy superior en 2ª baza para matar la jugada del bot
+        const jugadasBot = (juego.historialJugadasRonda || []).filter(h => h.equipo === bot.equipo);
+        const jugadasRival = (juego.historialJugadasRonda || []).filter(h => h.equipo === rivalEquipo);
+        const rivalQuemoAltaEnSegunda =
+            cfg.detectarTrampas &&
+            juego.resultadosBazas.length === 2 &&
+            juego.resultadosBazas[0].ganador === bot.equipo &&
+            juego.resultadosBazas[1].ganador === rivalEquipo &&
+            jugadasBot.length >= 2 &&
+            jugadasRival.length >= 2 &&
+            (obtenerFuerza(jugadasRival[1].carta) - obtenerFuerza(jugadasBot[1].carta)) >= 2;
+
         // MODO 1: Responder un canto de Truco / Retruco / Vale 4 del humano
         if (modoRespuesta) {
             const puntosSiAcepta = nivelActual + 1;
@@ -400,7 +411,7 @@
             const evAceptar = puntosSiAcepta * (2 * mejorWinRateRonda - 1);
             const evRechazar = -puntosSiRechaza;
 
-            const umbralSubida = 0.78 - cfg.ajusteAgresividad;
+            const umbralSubida = (rivalQuemoAltaEnSegunda ? 0.74 : 0.78) - cfg.ajusteAgresividad;
             if (mejorWinRateRonda >= umbralSubida && nivelActual < 3) {
                 return { tipo: "RESPONDER_TRUCO", accion: "subir" };
             }

@@ -92,8 +92,12 @@
         const rival = juego.jugadores.find(j => j.id !== bot.id);
         const rivalEsMano = juego.obtenerEquipoMano() === rival.equipo;
         const cantidadCartasRival = rival.cartas.length;
+
         const cartasJugadasRival = (juego.historialJugadasRonda || [])
             .filter(h => h.equipo === rival.equipo)
+            .map(h => h.carta);
+        const cartasJugadasBot = (juego.historialJugadasRonda || [])
+            .filter(h => h.equipo === bot.equipo)
             .map(h => h.carta);
 
         // 1. Deducción combinatoria exacta si ya se mostró el envido
@@ -113,7 +117,7 @@
             }
         }
 
-        // 2. Inferencia bayesiana según acciones, historial y posibles trampas del rival
+        // 2. Inferencia bayesiana según acciones, historial y descartes forzados
         const rivalRechazoEnvido = juego.envidoRechazadoPor === rival.equipo;
         const rivalCantoEnvido =
             !rivalRechazoEnvido &&
@@ -146,8 +150,20 @@
             cartasJugadasRival.length === 2 &&
             obtenerFuerza(cartasJugadasRival[1]) <= 6;
 
-        // Inferencia negativa extra en Muy Difícil: si ganó primera con un 2 o 3 (fuerza 9-10) sin tirar ancho,
-        // es menos probable que tenga también el Macho guardado
+        // El bot ganó primera y tiró en segunda (ej. un 12); el rival tuvo que matar con una carta
+        // mucho más alta (ej. 1 de espadas, 1 de bastos, 7 bravo) y canta Truco para tercera.
+        const rivalQuemoCartaAltaEnSegunda =
+            cfg.detectarTrampas &&
+            juego.resultadosBazas.length === 2 &&
+            juego.resultadosBazas[0].ganador === bot.equipo &&
+            juego.resultadosBazas[1].ganador === rival.equipo &&
+            cartasJugadasBot.length >= 2 &&
+            cartasJugadasRival.length >= 2 &&
+            (obtenerFuerza(cartasJugadasRival[1]) - obtenerFuerza(cartasJugadasBot[1])) >= 2;
+
+        const fuerzaBotSegunda = rivalQuemoCartaAltaEnSegunda ? obtenerFuerza(cartasJugadasBot[1]) : 0;
+        const fuerzaRivalSegunda = rivalQuemoCartaAltaEnSegunda ? obtenerFuerza(cartasJugadasRival[1]) : 0;
+
         const rivalGanoPrimeraSinAncho =
             juego.dificultad === "muy_dificil" &&
             rivalGanoPrimera &&
@@ -190,7 +206,18 @@
                 const maxFuerzaRival = fuerzaMaximaMano(manoRival);
                 const fuerzaMedia = fuerzaPromedioMano(manoRival);
 
-                if (rivalCantoTruco) {
+                if (rivalQuemoCartaAltaEnSegunda && cantidadCartasRival === 1) {
+                    const fuerzaTercera = obtenerFuerza(manoRival[0]);
+                    // Si su 3ª carta estaba entre la del bot (ej. 12) y la que quemó (ej. 1 de espadas),
+                    // normalmente habría matado con esa más chica y guardado la brava.
+                    // Dejamos pasar ~18%-25% para contemplar que haya querido despistar (ej. guardar un 3).
+                    if (fuerzaTercera > fuerzaBotSegunda && fuerzaTercera < fuerzaRivalSegunda) {
+                        const probDespiste = Math.min(0.28, 0.15 + tasaMentiraTruco * 0.25);
+                        if (Math.random() > probDespiste) {
+                            continue;
+                        }
+                    }
+                } else if (rivalCantoTruco) {
                     let manoCreible;
                     if (!cfg.detectarTrampas) {
                         manoCreible = fuerzaMedia >= 7.5;
@@ -286,6 +313,60 @@
         return minimaxRonda(cartasBot, cartasRival, [], nuevosResultados, proximoTurno, botEsMano);
     }
 
+    function calcularBonusPrimeraBaza(cartaCandidata, botCartas, mesaActual) {
+        const fuerza = obtenerFuerza(cartaCandidata);
+        const ordenadas = [...botCartas].sort((a, b) => obtenerFuerza(b) - obtenerFuerza(a));
+        const fAlta = ordenadas[0] ? obtenerFuerza(ordenadas[0]) : 0;
+        const fMedia = ordenadas[1] ? obtenerFuerza(ordenadas[1]) : 0;
+        const fBaja = ordenadas[2] ? obtenerFuerza(ordenadas[2]) : 0;
+
+        // Caso A: El bot es pie (responde en primera baza)
+        if (mesaActual.length === 1) {
+            const fRival1 = obtenerFuerza(mesaActual[0].carta);
+
+            // Si el rival abrió fuerte (>= 3) y el bot solo tiene UNA brava con dos cartas bajas,
+            // conviene dejar pasar primera con la más baja para no quedarse sin defensa en 2ª y 3ª.
+            if (fRival1 >= 9 && fAlta >= 12 && fMedia <= 6 && fuerza <= fRival1) {
+                return fuerza === fBaja ? 0.026 : 0.004;
+            }
+            if (fRival1 >= 9 && fAlta >= 12 && fMedia <= 6 && fuerza === fAlta) {
+                return -0.026;
+            }
+
+            // Si puede ganar primera, prioriza ganar con la carta más barata posible
+            if (fuerza > fRival1) {
+                return 0.012 + (15 - fuerza) * 0.0015;
+            }
+            // Si no puede matar, descarta la más baja
+            return (15 - fuerza) * 0.001;
+        }
+
+        // Caso B: El bot es mano (abre primera baza con 3 cartas)
+        if (mesaActual.length === 0 && botCartas.length === 3) {
+            // 1. Tiene Ancho/7 bravo + segunda carta fuerte (ej. 1 espadas + 3 + 4):
+            // Asegura primera con el 3/2 y deja dormido el ancho para tercera.
+            if (fAlta >= 12 && fMedia >= 8) {
+                if (fuerza === fMedia) return 0.022;
+                if (fuerza === fAlta) return -0.012;
+                return -0.010;
+            }
+
+            // 2. Tiene un solo ancho + dos cartas muy bajas (ej. 1 espadas + 5 + 4):
+            // Asegura primera para quedarse con el empate a favor y poder presionar en segunda.
+            if (fAlta >= 13 && fMedia <= 5) {
+                return fuerza === fAlta ? 0.016 : (15 - fuerza) * 0.0005;
+            }
+
+            // 3. Mano de contraataque con dos cartas buenas sin ancho (ej. 3 + 2 + 4):
+            // Deja pasar primera saliendo con la baja para que el rival gaste una buena y dominar 2ª y 3ª.
+            if (fAlta >= 9 && fAlta <= 12 && fMedia >= 8 && fBaja <= 5) {
+                return fuerza === fBaja ? 0.018 : -0.008;
+            }
+        }
+
+        return fuerza * 0.0005;
+    }
+
     function evaluarCartasConMonteCarlo(juego, bot, mundos) {
         const cfg = obtenerConfigDificultad(juego);
         const botEsMano = juego.obtenerEquipoMano() === bot.equipo;
@@ -336,7 +417,9 @@
             let bonusTactico = 0;
             let esTrampaSegunda = false;
 
-            if (mesaActual.length === 1) {
+            if (resultadosPrevios.length === 0 && cfg.planificacionPrimera) {
+                bonusTactico = calcularBonusPrimeraBaza(cartaCandidata, bot.cartas, mesaActual);
+            } else if (mesaActual.length === 1) {
                 bonusTactico = (15 - fuerza) * 0.001;
             } else if (puedePescarEnSegunda && winRate >= 0.90) {
                 if (fuerza === minFuerzaBot) {
@@ -344,14 +427,6 @@
                     esTrampaSegunda = true;
                 } else {
                     bonusTactico = -0.008;
-                }
-            } else if (cfg.dormirAnchoPrimera && resultadosPrevios.length === 0 && winRate >= 0.72 && maxFuerzaBot >= 12) {
-                if (fuerza >= 12) {
-                    bonusTactico = -0.0035;
-                } else if (fuerza >= 4 && fuerza <= 8) {
-                    bonusTactico = 0.002;
-                } else {
-                    bonusTactico = fuerza * 0.0003;
                 }
             } else if (!cfg.dormirAnchoPrimera && resultadosPrevios.length === 0 && winRate > 0.85 && fuerza === 14) {
                 bonusTactico = -0.002;

@@ -24,10 +24,21 @@ juego.dificultad = dificultadActual;
 let bloqueadoPorAnimacion = false;
 let modalEnvidoAbierto = false;
 let modalDificultadAbierto = true;
+let modalReglasAbierto = false;
+let animarReparto = true;
+let ultimoValorCartelTantos = "";
+let numeroMano = 1;
+
+// Estado para deducción y picardía del Carpincho
+let tantosEnvidoReveladosHumano = null;
+let ultimaCartaJugadaHumano = null;
+let ultimasFrasesCarpincho = [];
+
 let mesaVisual = [];
 let cartasVisiblesHumano = [...juego.obtenerJugador(HUMANO_ID).cartas];
 let cartasVisiblesBotCount = juego.obtenerJugador(BOT_ID).cartas.length;
 let globoTimeout = null;
+let eventosManoActual = [];
 
 // Registro de la ronda actual para alimentar el aprendizaje de la IA
 let rondaStats = {
@@ -36,14 +47,15 @@ let rondaStats = {
     cartasInicialesHumano: [...juego.obtenerJugador(HUMANO_ID).cartas]
 };
 
-// Referencias DOM - Header y Dificultad
-const elHeaderDiffBtn = document.getElementById("header-difficulty-btn");
-const elHeaderDiffLabel = document.getElementById("header-difficulty-label");
+// Referencias DOM - Dificultad & Ayuda
 const elRivalAiBadge = document.getElementById("rival-ai-badge");
 const elDifficultyModal = document.getElementById("difficulty-modal");
 const elDifficultyStartBtn = document.getElementById("difficulty-start-btn");
 const elModalMemoryBadge = document.getElementById("modal-memory-badge");
 const elDiffOptionCards = document.querySelectorAll(".diff-option-card");
+const elRulesBtn = document.getElementById("rules-btn");
+const elRulesModal = document.getElementById("rules-modal");
+const elRulesModalClose = document.getElementById("rules-modal-close");
 
 // Referencias DOM - Anotador
 const elScoreColumn = document.getElementById("score-column");
@@ -58,6 +70,9 @@ const elYouTally = document.getElementById("you-tally");
 const elRivalScore = document.getElementById("rival-score");
 const elRivalStage = document.getElementById("rival-stage");
 const elRivalTally = document.getElementById("rival-tally");
+const elMetaHandNumber = document.getElementById("meta-hand-number");
+const elMetaManoPill = document.getElementById("meta-mano-pill");
+const elMetaBazasDots = document.getElementById("meta-bazas-dots");
 
 // Referencias DOM - Mesa y Rival
 const elRivalStatus = document.getElementById("rival-status");
@@ -65,22 +80,27 @@ const elRivalCards = document.querySelector(".rival-cards");
 const elCapyWrap = document.querySelector(".capy-wrap");
 const elCapySpeech = document.getElementById("capy-speech");
 const elCapySpeechText = document.getElementById("capy-speech-text");
+const elTableStakesBadge = document.getElementById("table-stakes-badge");
+const elTableStakesLabel = document.getElementById("table-stakes-label");
+const elTableStakesValue = document.getElementById("table-stakes-value");
 const elTableCards = document.getElementById("table-cards");
 const elHand = document.querySelector(".hand");
 const elRoundMessage = document.getElementById("round-message");
 
-// Referencias DOM - Panel de Acciones y Móvil
+// Referencias DOM - Panel de Acciones, Historial y Móvil
 const elDrawerBackdrop = document.getElementById("drawer-backdrop");
 const elActionColumn = document.getElementById("action-column");
 const elMobileDrawerClose = document.getElementById("mobile-drawer-close");
 const elMobileQuickAction = document.getElementById("mobile-quick-action");
 const elMobileCallsToggle = document.getElementById("mobile-calls-toggle");
 const elMobileCallsToggleLabel = document.getElementById("mobile-calls-toggle-label");
+const elTurnStatus = document.getElementById("turn-status");
 const elTurnTitle = document.getElementById("turn-title");
 const elTurnCaption = document.getElementById("turn-caption");
-const elHandValue = document.getElementById("hand-value");
 const elCalls = document.querySelector(".calls");
 const elFoldButton = document.querySelector(".fold-button");
+const elHandLogList = document.getElementById("hand-log-list");
+const elHandLogCount = document.getElementById("hand-log-count");
 
 // Referencias Modal Envido
 const elEnvidoModal = document.getElementById("envido-modal");
@@ -114,6 +134,368 @@ const NOMBRES_CANTO_ENVIDO = {
     FALTA_ENVIDO: "Falta Envido"
 };
 
+/* ================= MOTOR DE PICARDÍA Y DIÁLOGOS DEL CARPINCHO ================= */
+const FRASES_ACCION_CARPINCHO = {
+    CANTAR_TRUCO_1: [
+        "¡TRUCO!",
+        "¿Te animás a un TRUCO?",
+        "Mirá qué lindo día para un TRUCO...",
+        "A ver si te da el cuero: ¡TRUCO!",
+        "Vamos poniendo picante la mesa... ¡TRUCO!",
+        "¿Tenés con qué bancar un TRUCO?",
+        "Te tiro un TRUCO arriba de la mesa."
+    ],
+    CANTAR_TRUCO_2: [
+        "¡QUIERO RETRUCO!",
+        "¿Eso nomás? ¡QUIERO RETRUCO!",
+        "Me gustó la apuesta... ¡QUIERO RETRUCO!",
+        "No me achico nada: ¡QUIERO RETRUCO!",
+        "Subile un poquito más: ¡RETRUCO!",
+        "¿Te quedás ahí o bancás el RETRUCO?"
+    ],
+    CANTAR_TRUCO_3: [
+        "¡QUIERO VALE CUATRO!",
+        "A todo o nada: ¡QUIERO VALE CUATRO!",
+        "Poné los cuatro tantos en juego, ¡VALE CUATRO!",
+        "Hoy vinimos a jugar en serio: ¡VALE CUATRO!",
+        "¿Tenés espalda para un VALE CUATRO?"
+    ],
+    ACEPTAR_TRUCO: [
+        "¡QUIERO!",
+        "¡Por supuesto que QUIERO!",
+        "Obviamente que QUIERO, tirá.",
+        "¡QUIERO! A ver qué tenés.",
+        "De una que QUIERO, no te tengo miedo.",
+        "¿Cómo no voy a querer? ¡QUIERO!",
+        "¡QUIERO! Jugá tranquilo."
+    ],
+    RECHAZAR_TRUCO: [
+        "NO QUIERO, llevátela.",
+        "Te la dejo esta vez, NO QUIERO.",
+        "Mmm, te creo... NO QUIERO.",
+        "Me agarraste sin nada, NO QUIERO.",
+        "Hoy estoy generoso: NO QUIERO.",
+        "Paso, NO QUIERO regalar tantos."
+    ],
+    CANTAR_ENVIDO: [
+        "¡ENVIDO!",
+        "A ver esos tantos... ¡ENVIDO!",
+        "Contate los puntos que te canto ENVIDO.",
+        "Vamos midiendo el terreno: ¡ENVIDO!",
+        "¿Tenés algo para el ENVIDO?",
+        "Arranquemos por lo lindo: ¡ENVIDO!"
+    ],
+    CANTAR_REAL_ENVIDO: [
+        "¡REAL ENVIDO!",
+        "Vamos por tres de entrada: ¡REAL ENVIDO!",
+        "A ver si aguantás un REAL ENVIDO...",
+        "Sin vueltas: ¡REAL ENVIDO!",
+        "Tengo lindo juego para un REAL ENVIDO."
+    ],
+    CANTAR_FALTA_ENVIDO: [
+        "¡FALTA ENVIDO!",
+        "Definamos esto ya: ¡FALTA ENVIDO!",
+        "Todo a la parrilla: ¡FALTA ENVIDO!",
+        "Si tenés puntos, demostralo: ¡FALTA ENVIDO!"
+    ],
+    SUBIR_ENVIDO_ENVIDO: [
+        "¡ENVIDO! Te lo redoblo.",
+        "¿Dos nomás? ¡ENVIDO de vuelta!",
+        "Me parece poco... ¡ENVIDO!",
+        "Subimos la apuesta: ¡ENVIDO!"
+    ],
+    SUBIR_ENVIDO_REAL: [
+        "¿Eso nomás? ¡REAL ENVIDO!",
+        "Te quedaste corto: ¡REAL ENVIDO!",
+        "Vamos a jugar por serio: ¡REAL ENVIDO!",
+        "A ver si te animás al REAL ENVIDO..."
+    ],
+    SUBIR_ENVIDO_FALTA: [
+        "¿Querés jugar fuerte? ¡FALTA ENVIDO!",
+        "Te redoblo todo: ¡FALTA ENVIDO!",
+        "Acá se ve quién tiene puntos: ¡FALTA ENVIDO!"
+    ],
+    ACEPTAR_ENVIDO: [
+        "¡QUIERO! Cantá los tuyos.",
+        "¡Por supuesto que QUIERO! A ver qué tenés.",
+        "Obvio que QUIERO, poné los puntos.",
+        "¡QUIERO! Tengo linda mesa.",
+        "¡QUIERO! A ver si me ganás."
+    ],
+    RECHAZAR_ENVIDO: [
+        "Se me caen los puntos de lo pesados que son, pero NO QUIERO.",
+        "Hasta ahí no llego che, NO QUIERO.",
+        "Te los regalo esta vez, NO QUIERO.",
+        "Me corriste con la vaina, NO QUIERO.",
+        "Tenía lindo juego pero NO QUIERO arriesgar.",
+        "NO QUIERO, guardate esos tantos."
+    ],
+    RECHAZAR_ENVIDO_SUBIDO: [
+        "Hasta ahí no llego che, NO QUIERO.",
+        "Me pasaste por arriba con esa subida, NO QUIERO.",
+        "Se me caen los puntos de lo pesados que son, pero NO QUIERO.",
+        "Bueno, hasta ahí te sigo: NO QUIERO."
+    ],
+    IRSE_AL_MAZO: [
+        "Safaste, ME VOY AL MAZO.",
+        "Voy a ser bueno con vos, ME VOY AL MAZO.",
+        "Ni gastemos cartas, ME VOY AL MAZO.",
+        "Te doy ventaja, ME VOY AL MAZO.",
+        "Hoy no salieron ni las figuras... AL MAZO.",
+        "ME VOY AL MAZO, disfrutala.",
+        "Te salvaste por esta mano, AL MAZO."
+    ]
+};
+
+function elegirFraseSinRepetir(lista) {
+    if (!Array.isArray(lista) || lista.length === 0) return "";
+    const filtradas = lista.filter(f => !ultimasFrasesCarpincho.includes(f));
+    const pool = filtradas.length > 0 ? filtradas : lista;
+    const elegida = pool[Math.floor(Math.random() * pool.length)];
+    ultimasFrasesCarpincho.push(elegida);
+    if (ultimasFrasesCarpincho.length > 7) {
+        ultimasFrasesCarpincho.shift();
+    }
+    return elegida;
+}
+
+function obtenerFraseAccionCarpincho(clave) {
+    return elegirFraseSinRepetir(FRASES_ACCION_CARPINCHO[clave] || []);
+}
+
+function obtenerJerarquiaCarta(carta) {
+    if (!carta) return 0;
+    const { valor, palo } = carta;
+    if (valor === 1 && palo === "espadas") return 14; // Macho
+    if (valor === 1 && palo === "bastos") return 13;  // Hembra
+    if (valor === 7 && palo === "espadas") return 12; // Siete de espadas
+    if (valor === 7 && palo === "oros") return 11;    // Siete de oros
+    if (valor === 3) return 10;
+    if (valor === 2) return 9;
+    if (valor === 1) return 8;                        // Anchos falsos
+    if (valor === 12) return 7;
+    if (valor === 11) return 6;
+    if (valor === 10) return 5;
+    if (valor === 7) return 4;                        // Sietes falsos
+    if (valor === 6) return 3;
+    if (valor === 5) return 2;
+    return 1;                                         // Cuatro
+}
+
+function detectarMomentoEpico(cartaBot, cartaHumanoEnBaza, indiceBaza, rondaTerminada, ganadorRonda) {
+    if (!cartaBot) return null;
+
+    const jerBot = obtenerJerarquiaCarta(cartaBot);
+    const jerHum = cartaHumanoEnBaza ? obtenerJerarquiaCarta(cartaHumanoEnBaza) : 0;
+    const esMachoBot = cartaBot.valor === 1 && cartaBot.palo === "espadas";
+    const esHembraBot = cartaBot.valor === 1 && cartaBot.palo === "bastos";
+    const esHembraHum = cartaHumanoEnBaza && cartaHumanoEnBaza.valor === 1 && cartaHumanoEnBaza.palo === "bastos";
+
+    // 1. El Macho mata a La Hembra (épico en cualquier baza, más aún en 3ra)
+    if (esMachoBot && esHembraHum) {
+        return elegirFraseSinRepetir([
+            "Está perfecto, pero acá manda el Macho.",
+            "Hermosa carta la hembra... lástima que yo tengo el Macho.",
+            "Todo muy lindo con el de bastos, pero el Macho es el Macho.",
+            "¿Pensabas ganar con la hembra? Permiso, llegó el Macho."
+        ]);
+    }
+
+    // 2. Ancho bravo mata a un Siete bravo (7 de espadas o 7 de oros)
+    if (jerBot >= 13 && (jerHum === 11 || jerHum === 12)) {
+        return elegirFraseSinRepetir([
+            "Muy lindo ese siete bravo, pero acá hay un ancho.",
+            "Con un siete no me alcanzás, mirá lo que tengo.",
+            "Te quedaste corto con el siete, maestro."
+        ]);
+    }
+
+    // 3. Siete de espadas mata a Siete de oros
+    if (jerBot === 12 && jerHum === 11) {
+        return elegirFraseSinRepetir([
+            "Siete por siete... ¡pero el mío es de espadas!",
+            "Lindo el de oros, pero el de espadas manda.",
+            "Te gané el duelo de sietes, papá."
+        ]);
+    }
+
+    // 4. Matar un Tres en 2da o 3ra baza (o cerrando la mano)
+    if (jerHum === 10 && jerBot > 10 && (indiceBaza >= 1 || rondaTerminada)) {
+        return elegirFraseSinRepetir([
+            "¿Tiraste un tres para asegurar? Mirá esto...",
+            "Con un tres no alcanza cuando vengo armado.",
+            "A dormir ese tres, hoy estoy dulce."
+        ]);
+    }
+
+    // 5. Tirar el Macho en 3ra baza (definición)
+    if (esMachoBot && indiceBaza === 2) {
+        return elegirFraseSinRepetir([
+            "Guardé el Macho para el postre. Buenas noches.",
+            "¿Querías ver el ancho de espadas? Acá lo tenés.",
+            "Con el Macho en tercera no se discute.",
+            "Permiso, pasa el rey de la baraja."
+        ]);
+    }
+
+    // 6. Tirar La Hembra en 3ra baza para ganar la mano
+    if (esHembraBot && indiceBaza === 2 && rondaTerminada && ganadorRonda === "B") {
+        return elegirFraseSinRepetir([
+            "La hembra de bastos en tercera... partido liquidado.",
+            "Me guardé el de bastos justo para este momento.",
+            "Con la hembra en la última no hay vuelta atrás."
+        ]);
+    }
+
+    // 7. Ganar en 3ra baza dando vuelta una buena carta del jugador
+    if (indiceBaza === 2 && rondaTerminada && ganadorRonda === "B" && cartaHumanoEnBaza && jerBot > jerHum && jerHum >= 8) {
+        return elegirFraseSinRepetir([
+            "¡Te la di vuelta en la última! Qué mano hermosa.",
+            "Justito sobre la hora para dejarte mirando.",
+            "Parecía tuya, ¿no? Qué lindo es este juego.",
+            "Guardé lo mejor para el final, como manda el manual."
+        ]);
+    }
+
+    // 8. Empardar con cartas altas (3 o 7 bravo)
+    if (cartaHumanoEnBaza && jerBot === jerHum && jerBot >= 10 && !rondaTerminada) {
+        return elegirFraseSinRepetir([
+            "¡Empardamos! Se puso picante la mesa.",
+            "Misma fuerza, ahora se define por mano."
+        ]);
+    }
+
+    // 9. Ganar con el 4 de copas
+    if (cartaBot.valor === 4 && cartaBot.palo === "copas" && cartaHumanoEnBaza && jerBot > jerHum) {
+        return "¡Con el cuatro de copas te la gané! No te lo podés creer.";
+    }
+
+    return null;
+}
+
+function deducirCartaPorEnvido(cartaJugada, puntosEnvido) {
+    if (!cartaJugada || puntosEnvido === null || puntosEnvido === undefined) return null;
+
+    if (puntosEnvido >= 20) {
+        const resto = puntosEnvido - 20;
+        const valEnvido = cartaJugada.valor >= 10 ? 0 : cartaJugada.valor;
+        const cartaRestante = resto - valEnvido;
+
+        if (cartaRestante === 1 && cartaJugada.palo === "espadas") {
+            return elegirFraseSinRepetir([
+                "No te quedará el macho, ¿verdad? ;)",
+                "Con esos puntos y el siete... tenés el ancho de espadas guardado."
+            ]);
+        }
+        if (cartaRestante === 1 && cartaJugada.palo === "bastos") {
+            return elegirFraseSinRepetir([
+                "Mmm, me parece que te queda el ancho de bastos en la mano...",
+                "No me digas que guardás la hembra de bastos ;)"
+            ]);
+        }
+        if (cartaRestante === 7 && (cartaJugada.palo === "espadas" || cartaJugada.palo === "oros")) {
+            return elegirFraseSinRepetir([
+                "Ese punto me huele a que te queda un siete bravo...",
+                `Ya te saqué la ficha, tenés un siete de ${cartaJugada.palo} ahí.`
+            ]);
+        }
+        if (cartaRestante === 3) {
+            return `Por esos tantos te queda un tres de ${cartaJugada.palo}, ¿o me equivoco?`;
+        }
+        if (cartaRestante === 2) {
+            return `Te queda un dos de ${cartaJugada.palo} escondido, no me engañás.`;
+        }
+        if (cartaRestante === 0) {
+            return `Ya sé que te queda una figura de ${cartaJugada.palo} por esos tantos...`;
+        }
+    } else if (puntosEnvido <= 7) {
+        const valEnvido = cartaJugada.valor >= 10 ? 0 : cartaJugada.valor;
+        if (valEnvido < puntosEnvido && puntosEnvido >= 6) {
+            return `Todavía te queda un ${puntosEnvido} guardado, ya te hice la cuenta.`;
+        }
+    }
+
+    return null;
+}
+
+function generarCharlaNormalCarpincho() {
+    // 1. Deducción matemática si se cantó el primero y el jugador tiró una carta pista
+    if (tantosEnvidoReveladosHumano !== null && ultimaCartaJugadaHumano) {
+        const pista = deducirCartaPorEnvido(ultimaCartaJugadaHumano, tantosEnvidoReveladosHumano);
+        if (pista && Math.random() < 0.78) {
+            return pista;
+        }
+    }
+
+    // 2. Provocar "el primero" en 1ra vuelta si nadie cantó tantos todavía
+    if (juego.resultadosBazas.length === 0 && !juego.estadoEnvido.jugado && Math.random() < 0.45) {
+        return elegirFraseSinRepetir([
+            "Cantame el primero si querés che, y te lo subo.",
+            "¿No te animás al primero? Mirá que estoy esperando...",
+            "Si tenés puntos, cantá el primero tranquilo.",
+            "Está linda la primera para medir tantos..."
+        ]);
+    }
+
+    // 3. Provocar "el segundo" en 2da vuelta si todavía no se subió la apuesta
+    if (juego.resultadosBazas.length === 1 && juego.estadoTruco.nivel === 0 && Math.random() < 0.48) {
+        return elegirFraseSinRepetir([
+            "Cantame el segundo si te animás...",
+            "¿Y? ¿No vas a cantar el segundo?",
+            "Se está poniendo linda la mano para el segundo...",
+            "Si tenés cartas, cantá el segundo que te espero."
+        ]);
+    }
+
+    // 4. Comentarios sobre la última carta del jugador
+    if (ultimaCartaJugadaHumano && Math.random() < 0.42) {
+        const c = ultimaCartaJugadaHumano;
+        if (c.valor === 1 && (c.palo === "espadas" || c.palo === "bastos")) {
+            return elegirFraseSinRepetir([
+                "¡Epa! Sacaste la artillería pesada.",
+                "Tranquilo che, no hacía falta tirar tanto.",
+                "A la pelota, viniste con todo."
+            ]);
+        }
+        if (c.valor === 4 || c.valor === 5 || c.valor === 6) {
+            return elegirFraseSinRepetir([
+                "¿Tirando la basura primero? Vieja táctica...",
+                "Achicando de entrada, ¿eh?",
+                "Esa carta no asusta ni al tero.",
+                "Guardando lo bueno para el final, picarón."
+            ]);
+        }
+    }
+
+    // 5. Charla general según marcador o clima de mesa (42% de probabilidad)
+    if (Math.random() > 0.42) return null;
+
+    const candidatos = [
+        "Mmm, dejame pensar qué cara tenés hoy...",
+        "El mate no se apura, y esta mano tampoco.",
+        "No me hagas gestos que te leo la mente.",
+        "¡Qué silencio en esta mesa!",
+        "Ojo con lo que hacés ahora...",
+        "Hoy estoy inspirado, avisado quedás."
+    ];
+
+    if (juego.puntos.B - juego.puntos.A >= 6) {
+        candidatos.push(
+            "¡Qué lindo viento sopla acá arriba!",
+            "¿Querés que te preste unos fósforos?",
+            "Andá preparando el mate que esto viene lindo."
+        );
+    } else if (juego.puntos.A - juego.puntos.B >= 6) {
+        candidatos.push(
+            "No te agrandés que esto recién empieza...",
+            "Ahora vas a ver cómo remonto esto.",
+            "Te estoy dando ventaja para que sea parejo."
+        );
+    }
+
+    return elegirFraseSinRepetir(candidatos);
+}
+
 function cargarDificultadGuardada() {
     try {
         const params = new URLSearchParams(window.location.search);
@@ -141,18 +523,40 @@ function guardarDificultadSeleccionada(nivel) {
 }
 
 function estaBloqueadaInteraccion() {
-    return bloqueadoPorAnimacion || modalEnvidoAbierto || modalDificultadAbierto;
+    return bloqueadoPorAnimacion || modalEnvidoAbierto || modalDificultadAbierto || modalReglasAbierto;
 }
 
-/* ================= GESTIÓN DE DIFICULTAD Y MODAL ================= */
+/* ================= HISTORIAL DE LA MANO ================= */
+function registrarEventoMano(texto) {
+    if (!texto) return;
+    eventosManoActual.push(texto);
+    renderHistorialMano();
+}
+
+function limpiarHistorialMano() {
+    eventosManoActual = [];
+    renderHistorialMano();
+}
+
+function renderHistorialMano() {
+    if (!elHandLogList || !elHandLogCount) return;
+    elHandLogCount.textContent = eventosManoActual.length;
+    elHandLogList.innerHTML = "";
+    if (eventosManoActual.length === 0) {
+        elHandLogList.innerHTML = `<li class="log-empty">Todavía no hubo jugadas en esta mano.</li>`;
+        return;
+    }
+    eventosManoActual.forEach(ev => {
+        const li = document.createElement("li");
+        li.textContent = ev;
+        elHandLogList.appendChild(li);
+    });
+    elHandLogList.scrollTop = elHandLogList.scrollHeight;
+}
+
+/* ================= GESTIÓN DE DIFICULTAD Y MODALES ================= */
 function actualizarUIBadgesDificultad() {
     const nombre = ETIQUETAS_DIFICULTAD[dificultadActual] || "Difícil";
-    if (elHeaderDiffBtn) {
-        elHeaderDiffBtn.dataset.diff = dificultadActual;
-    }
-    if (elHeaderDiffLabel) {
-        elHeaderDiffLabel.textContent = nombre;
-    }
     if (elRivalAiBadge) {
         elRivalAiBadge.textContent = `IA · ${nombre.toUpperCase()}`;
     }
@@ -183,26 +587,7 @@ function marcarOpcionModal(nivel) {
     });
 }
 
-function abrirModalDificultad() {
-    cerrarDrawersMovil();
-    modalDificultadAbierto = true;
-    dificultadSeleccionadaModal = dificultadActual;
-    marcarOpcionModal(dificultadActual);
-    actualizarBadgeMemoriaModal();
-
-    if (elDifficultyStartBtn) {
-        elDifficultyStartBtn.textContent = partidaIniciada
-            ? "Aplicar dificultad"
-            : "¡Sentarse a jugar!";
-    }
-    if (elDifficultyModal) {
-        elDifficultyModal.hidden = false;
-    }
-    render();
-}
-
 function confirmarModalDificultad() {
-    const cambioNivel = dificultadSeleccionadaModal !== dificultadActual;
     dificultadActual = dificultadSeleccionadaModal;
     guardarDificultadSeleccionada(dificultadActual);
     juego.dificultad = dificultadActual;
@@ -217,25 +602,14 @@ function confirmarModalDificultad() {
     }
 
     actualizarUIBadgesDificultad();
-
-    const eraInicio = !partidaIniciada;
     partidaIniciada = true;
-
-    if (cambioNivel && !eraInicio) {
-        const descripciones = {
-            normal: "Cambiaste a Normal · Carpincho juega clásico",
-            dificil: "Cambiaste a Difícil · Lectura táctica activa",
-            muy_dificil: "Cambiaste a Muy Difícil · Memoria de 3 partidas activa"
-        };
-        mostrarMensaje(descripciones[dificultadActual] || "");
-    }
-
+    animarReparto = true;
     render();
 
-    if (dificultadActual === "muy_dificil" && obtenerPerfilRival && (eraInicio || cambioNivel)) {
+    if (dificultadActual === "muy_dificil" && obtenerPerfilRival) {
         const perfil = obtenerPerfilRival(juego);
         if ((perfil.partidasRecordadas || 0) > 0) {
-            mostrarGloboCarpincho("Ya te tengo junado...", "truco", 2300);
+            mostrarGloboCarpincho("Ya conozco tu estilo, no me vas a engañar fácil...", "banter", 2800);
         }
     }
 
@@ -255,24 +629,28 @@ function inicializarEventosDificultad() {
     if (elDifficultyStartBtn) {
         elDifficultyStartBtn.addEventListener("click", confirmarModalDificultad);
     }
+}
 
-    if (elHeaderDiffBtn) {
-        elHeaderDiffBtn.addEventListener("click", () => {
-            if (bloqueadoPorAnimacion || modalEnvidoAbierto) return;
-            abrirModalDificultad();
-        });
-    }
+function abrirModalReglas() {
+    cerrarDrawersMovil();
+    modalReglasAbierto = true;
+    if (elRulesModal) elRulesModal.hidden = false;
+    if (elRulesModalClose) elRulesModalClose.focus();
+}
 
-    if (elDifficultyModal) {
-        elDifficultyModal.addEventListener("click", (e) => {
-            if (e.target === elDifficultyModal && partidaIniciada) {
-                modalDificultadAbierto = false;
-                elDifficultyModal.hidden = true;
-                render();
-                verificarTurnoBot();
-            }
-        });
-    }
+function cerrarModalReglas() {
+    if (!modalReglasAbierto) return;
+    modalReglasAbierto = false;
+    if (elRulesModal) elRulesModal.hidden = true;
+    render();
+}
+
+if (elRulesBtn) elRulesBtn.addEventListener("click", abrirModalReglas);
+if (elRulesModalClose) elRulesModalClose.addEventListener("click", cerrarModalReglas);
+if (elRulesModal) {
+    elRulesModal.addEventListener("click", (e) => {
+        if (e.target === elRulesModal) cerrarModalReglas();
+    });
 }
 
 /* ================= DRAWERS MÓVILES ================= */
@@ -327,12 +705,13 @@ function mostrarMensaje(texto) {
     elRoundMessage.textContent = texto || "";
 }
 
-function mostrarGloboCarpincho(texto, variante = "truco", duracion = 2800) {
+function mostrarGloboCarpincho(texto, variante = "truco", duracion = 3200) {
+    if (!texto) return;
     if (globoTimeout) {
         clearTimeout(globoTimeout);
         globoTimeout = null;
     }
-    elCapySpeech.classList.remove("is-envido", "is-truco", "is-reject");
+    elCapySpeech.classList.remove("is-envido", "is-truco", "is-reject", "is-banter");
     if (variante) {
         elCapySpeech.classList.add(`is-${variante}`);
     }
@@ -414,15 +793,9 @@ elEnvidoModal.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-        if (modalEnvidoAbierto) cerrarModalEnvido();
-        else if (modalDificultadAbierto && partidaIniciada) {
-            modalDificultadAbierto = false;
-            elDifficultyModal.hidden = true;
-            render();
-            verificarTurnoBot();
-        } else {
-            cerrarDrawersMovil();
-        }
+        if (modalReglasAbierto) cerrarModalReglas();
+        else if (modalEnvidoAbierto) cerrarModalEnvido();
+        else if (!modalDificultadAbierto) cerrarDrawersMovil();
     }
 });
 
@@ -432,6 +805,8 @@ function sincronizarCartasVisibles() {
 }
 
 function prepararTrackingNuevaRonda() {
+    tantosEnvidoReveladosHumano = null;
+    ultimaCartaJugadaHumano = null;
     rondaStats = {
         humanoCantoEnvido: false,
         humanoCantoTruco: false,
@@ -452,7 +827,10 @@ function reiniciarPartida() {
 
     juego = new JuegoTruco(2, 30);
     juego.dificultad = dificultadActual;
+    numeroMano = 1;
     mesaVisual = [];
+    limpiarHistorialMano();
+    animarReparto = true;
 
     sincronizarCartasVisibles();
     prepararTrackingNuevaRonda();
@@ -465,14 +843,14 @@ function reiniciarPartida() {
     if (dificultadActual === "muy_dificil" && obtenerPerfilRival) {
         const perfil = obtenerPerfilRival(juego);
         if ((perfil.partidasRecordadas || 0) > 0) {
-            mostrarGloboCarpincho("Ya te tengo junado...", "truco", 2200);
+            mostrarGloboCarpincho("Ya conozco tu estilo, no me vas a engañar fácil...", "banter", 2600);
         }
     }
 
     verificarTurnoBot();
 }
 
-/* ================= RENDER ANOTADOR ================= */
+/* ================= RENDER ANOTADOR (FÓSFOROS DORADOS Y ROJOS) ================= */
 function generarSVGFosforos(puntos) {
     const boxes = [
         { x: 12, y: 8 },
@@ -483,11 +861,11 @@ function generarSVGFosforos(puntos) {
         { x: 124, y: 54 }
     ];
     const size = 34;
-    let svgContent = `<line x1="8" y1="48" x2="162" y2="48" stroke="rgba(36,28,20,0.22)" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+    let svgContent = `<line x1="8" y1="48" x2="162" y2="48" stroke="rgba(226, 169, 59, 0.34)" stroke-width="1.2" stroke-dasharray="3 3"/>`;
 
     boxes.forEach((box, idx) => {
         const count = Math.max(0, Math.min(5, puntos - idx * 5));
-        svgContent += `<rect x="${box.x}" y="${box.y}" width="${size}" height="${size}" rx="3" fill="none" stroke="rgba(36,28,20,0.08)" stroke-width="1"/>`;
+        svgContent += `<rect x="${box.x}" y="${box.y}" width="${size}" height="${size}" rx="3" fill="none" stroke="rgba(244, 239, 226, 0.1)" stroke-width="1"/>`;
 
         const palitos = [
             { x1: box.x, y1: box.y + size, x2: box.x, y2: box.y, hx: box.x, hy: box.y },
@@ -499,8 +877,8 @@ function generarSVGFosforos(puntos) {
 
         for (let i = 0; i < count; i++) {
             const p = palitos[i];
-            svgContent += `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="#8a5a2b" stroke-width="3.2" stroke-linecap="round"/>`;
-            svgContent += `<circle cx="${p.hx}" cy="${p.hy}" r="2.7" fill="#c8432b"/>`;
+            svgContent += `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="#e8bd74" stroke-width="3.2" stroke-linecap="round"/>`;
+            svgContent += `<circle cx="${p.hx}" cy="${p.hy}" r="2.8" fill="#ff5e3a"/>`;
         }
     });
 
@@ -510,6 +888,8 @@ function generarSVGFosforos(puntos) {
 /* ================= RENDER GENERAL ================= */
 function render() {
     renderMarcador();
+    renderFichaRonda();
+    renderCartelMesa();
     renderRival();
     renderMesa();
     renderManoHumano();
@@ -521,16 +901,20 @@ function render() {
 function renderMarcador() {
     const ptsA = juego.puntos.A;
     const ptsB = juego.puntos.B;
-    const etapaA = ptsA >= 15 ? "BUENAS" : "MALAS";
-    const etapaB = ptsB >= 15 ? "BUENAS" : "MALAS";
+    const buenasA = ptsA >= 15;
+    const buenasB = ptsB >= 15;
+    const etapaA = buenasA ? "BUENAS" : "MALAS";
+    const etapaB = buenasB ? "BUENAS" : "MALAS";
 
     elYouScore.textContent = ptsA;
     elYouStage.textContent = etapaA;
+    elYouStage.classList.toggle("is-buenas", buenasA);
     elYouTally.setAttribute("aria-label", `Anotador con ${ptsA} tantos`);
     elYouTally.innerHTML = generarSVGFosforos(ptsA);
 
     elRivalScore.textContent = ptsB;
     elRivalStage.textContent = etapaB;
+    elRivalStage.classList.toggle("is-buenas", buenasB);
     elRivalTally.setAttribute("aria-label", `Anotador con ${ptsB} tantos`);
     elRivalTally.innerHTML = generarSVGFosforos(ptsB);
 
@@ -538,6 +922,65 @@ function renderMarcador() {
     if (elMobileYouStage) elMobileYouStage.textContent = etapaA;
     if (elMobileRivalScore) elMobileRivalScore.textContent = ptsB;
     if (elMobileRivalStage) elMobileRivalStage.textContent = etapaB;
+}
+
+function renderFichaRonda() {
+    if (elMetaHandNumber) {
+        elMetaHandNumber.textContent = `Mano #${numeroMano}`;
+    }
+    if (elMetaManoPill) {
+        const sosMano = juego.obtenerEquipoMano() === "A";
+        elMetaManoPill.textContent = sosMano ? "Sos mano" : "Mano él";
+        elMetaManoPill.classList.toggle("is-rival-mano", !sosMano);
+    }
+    if (elMetaBazasDots) {
+        const dots = elMetaBazasDots.querySelectorAll(".baza-dot");
+        dots.forEach((dot, idx) => {
+            dot.classList.remove("is-you", "is-rival", "is-tie");
+            const res = juego.resultadosBazas[idx];
+            if (!res) return;
+            if (res.ganador === "A") dot.classList.add("is-you");
+            else if (res.ganador === "B") dot.classList.add("is-rival");
+            else dot.classList.add("is-tie");
+        });
+    }
+}
+
+function renderCartelMesa() {
+    if (!elTableStakesBadge || !elTableStakesLabel || !elTableStakesValue) return;
+
+    const nivel = juego.estadoTruco.nivel;
+    const valorMano = nivel + 1;
+    let etiqueta = "MANO SIMPLE";
+    let textoValor = `${valorMano} ${valorMano === 1 ? "tanto" : "tantos"}`;
+
+    elTableStakesBadge.classList.remove("is-truco-active", "is-envido-active");
+
+    if (juego.estadoEnvido.pendiente) {
+        etiqueta = "ENVIDO EN CURSO";
+        const cantos = juego.estadoEnvido.cantos;
+        const ultimo = cantos[cantos.length - 1];
+        textoValor = NOMBRES_CANTO_ENVIDO[ultimo] || "Envido";
+        elTableStakesBadge.classList.add("is-envido-active");
+    } else if (nivel > 0) {
+        const nombresNivel = { 1: "TRUCO", 2: "RETRUCO", 3: "VALE CUATRO" };
+        etiqueta = juego.estadoTruco.pendiente
+            ? `${nombresNivel[nivel]} CANTADO`
+            : `${nombresNivel[nivel]} QUERIDO`;
+        textoValor = `${valorMano} tantos`;
+        elTableStakesBadge.classList.add("is-truco-active");
+    }
+
+    elTableStakesLabel.textContent = etiqueta;
+    elTableStakesValue.textContent = textoValor;
+
+    const firmaActual = `${etiqueta}|${textoValor}`;
+    if (ultimoValorCartelTantos && ultimoValorCartelTantos !== firmaActual) {
+        elTableStakesBadge.classList.remove("is-pulse");
+        void elTableStakesBadge.offsetWidth;
+        elTableStakesBadge.classList.add("is-pulse");
+    }
+    ultimoValorCartelTantos = firmaActual;
 }
 
 function renderRival() {
@@ -552,7 +995,7 @@ function renderRival() {
 
 function renderMesa() {
     elTableCards.innerHTML = "";
-    const nombresBaza = ["1ª mano", "2ª mano", "3ª mano"];
+    const nombresBaza = ["1ra", "2da", "3ra"];
 
     for (let b = 0; b < 3; b++) {
         const par = mesaVisual.slice(b * 2, b * 2 + 2);
@@ -603,16 +1046,22 @@ function renderManoHumano() {
         !juego.estadoEnvido.pendiente &&
         juego.obtenerJugadorTurno().id === HUMANO_ID;
 
-    cartasVisiblesHumano.forEach(carta => {
+    cartasVisiblesHumano.forEach((carta, idx) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "playing-card";
+        if (animarReparto) {
+            btn.classList.add("is-dealing");
+            btn.style.animationDelay = `${idx * 65}ms`;
+        }
         btn.disabled = !puedeTirar;
         btn.title = formatearCarta(carta);
         btn.innerHTML = `<img src="../src/img/cards/sobremesa-${carta.id}.jpg" alt="${formatearCarta(carta)}">`;
         btn.addEventListener("click", () => onJugarCarta(carta));
         elHand.appendChild(btn);
     });
+
+    animarReparto = false;
 }
 
 function renderEstadoTurno() {
@@ -621,14 +1070,21 @@ function renderEstadoTurno() {
     const manoTxt = juego.obtenerEquipoMano() === "A" ? "sos mano" : "es mano Carpincho";
     elTurnCaption.textContent = `${vueltaTxt} · ${manoTxt}`;
 
-    const valorMano = juego.estadoTruco.nivel + 1;
-    elHandValue.textContent = `${valorMano} ${valorMano === 1 ? "tanto" : "tantos"}`;
-
     const requiereRespuestaHumana =
         (juego.estadoEnvido.pendiente && juego.estadoEnvido.equipoQueDebeResponder === "A") ||
         (juego.estadoTruco.pendiente && juego.estadoTruco.equipoQueDebeResponder === "A");
 
+    const esTuTurnoLibre =
+        !requiereRespuestaHumana &&
+        !juego.partidaTerminada &&
+        !estaBloqueadaInteraccion() &&
+        juego.obtenerJugadorTurno().id === HUMANO_ID;
+
     elActionColumn.classList.toggle("is-urgent", requiereRespuestaHumana && !juego.partidaTerminada);
+    if (elTurnStatus) {
+        elTurnStatus.classList.toggle("is-alert", requiereRespuestaHumana && !juego.partidaTerminada);
+        elTurnStatus.classList.toggle("is-your-turn", esTuTurnoLibre);
+    }
 
     if (juego.partidaTerminada) {
         elTurnTitle.textContent = juego.ganadorPartida === "A" ? "¡Ganaste la partida!" : "Ganó Carpincho";
@@ -640,7 +1096,7 @@ function renderEstadoTurno() {
         elTurnTitle.textContent = "Respondé el envido";
     } else if (juego.estadoTruco.pendiente && juego.estadoTruco.equipoQueDebeResponder === "A") {
         elTurnTitle.textContent = "Respondé el truco";
-    } else if (juego.obtenerJugadorTurno().id === HUMANO_ID && !estaBloqueadaInteraccion()) {
+    } else if (esTuTurnoLibre) {
         elTurnTitle.textContent = "Es tu turno";
     } else {
         elTurnTitle.textContent = "Turno de Carpincho";
@@ -650,10 +1106,11 @@ function renderEstadoTurno() {
 function crearBotonCanto({ titulo, subtitulo, variante, icono, habilitado, onClick }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `call-button ${habilitado ? variante : "call-muted"}`;
+    btn.className = `call-button ${variante}`;
     btn.disabled = !habilitado || estaBloqueadaInteraccion() || juego.partidaTerminada;
-    const iconSrc = habilitado ? `../src/img/assets/${icono}` : "../src/img/assets/icon-disabled.svg";
-    btn.innerHTML = `<span><strong>${titulo}</strong><small>${subtitulo}</small></span><img src="${iconSrc}" alt="">`;
+
+    const iconoHTML = icono ? `<img src="../src/img/assets/${icono}" alt="">` : "";
+    btn.innerHTML = `<span><strong>${titulo}</strong><small>${subtitulo}</small></span>${iconoHTML}`;
     if (habilitado && onClick) {
         btn.addEventListener("click", () => {
             cerrarDrawersMovil();
@@ -661,6 +1118,26 @@ function crearBotonCanto({ titulo, subtitulo, variante, icono, habilitado, onCli
         });
     }
     return btn;
+}
+
+function crearFilaEnvido(subidasDisponibles, onSelect) {
+    const row = document.createElement("div");
+    row.className = "envido-pill-row";
+    const deshabilitado = estaBloqueadaInteraccion() || juego.partidaTerminada;
+
+    subidasDisponibles.forEach(item => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "envido-chip";
+        chip.disabled = deshabilitado;
+        chip.innerHTML = `<strong>${item.titulo}</strong><span>${item.sub}</span>`;
+        chip.addEventListener("click", () => {
+            cerrarDrawersMovil();
+            onSelect(item.tipo);
+        });
+        row.appendChild(chip);
+    });
+    return row;
 }
 
 function actualizarBotonRapidoMovil(config) {
@@ -681,6 +1158,7 @@ function actualizarBotonRapidoMovil(config) {
 
 function renderBotonesCanto() {
     elCalls.innerHTML = "";
+    const deshabilitado = estaBloqueadaInteraccion() || juego.partidaTerminada;
 
     if (juego.partidaTerminada) {
         if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Opciones";
@@ -704,6 +1182,7 @@ function renderBotonesCanto() {
 
     const esTurnoHumano = juego.obtenerJugadorTurno().id === HUMANO_ID;
 
+    // 1. RESPUESTA DE ENVIDO
     if (juego.estadoEnvido.pendiente && juego.estadoEnvido.equipoQueDebeResponder === "A") {
         if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Responder";
         actualizarBotonRapidoMovil({
@@ -713,43 +1192,55 @@ function renderBotonesCanto() {
         });
 
         const cantos = juego.estadoEnvido.cantos;
-        elCalls.insertAdjacentHTML("beforeend", `<p class="section-kicker">RESPUESTA DE ENVIDO</p>`);
-        elCalls.appendChild(crearBotonCanto({
-            titulo: "Quiero",
-            subtitulo: "Aceptar y cantar tantos",
-            variante: "call-gold",
-            icono: "icon-envido.svg",
-            habilitado: true,
-            onClick: () => onResponderEnvido("aceptar")
-        }));
-        elCalls.appendChild(crearBotonCanto({
-            titulo: "No quiero",
-            subtitulo: "Ceder los tantos",
-            variante: "call-green",
-            icono: "icon-flag.svg",
-            habilitado: true,
-            onClick: () => onResponderEnvido("rechazar")
-        }));
-        const subidas = [
-            { tipo: "ENVIDO", titulo: "Envido", sub: "Subir la apuesta" },
-            { tipo: "REAL_ENVIDO", titulo: "Real envido", sub: "Sumar 3 tantos" },
-            { tipo: "FALTA_ENVIDO", titulo: "Falta envido", sub: "Por lo que falta" }
-        ];
-        subidas.forEach(s => {
-            if (esCantoEnvidoValido(cantos, s.tipo)) {
-                elCalls.appendChild(crearBotonCanto({
-                    titulo: s.titulo,
-                    subtitulo: s.sub,
-                    variante: "call-gold",
-                    icono: "icon-envido.svg",
-                    habilitado: true,
-                    onClick: () => onResponderEnvido("subir", s.tipo)
-                }));
-            }
+        const group = document.createElement("div");
+        group.className = "call-group";
+        group.innerHTML = `<p class="section-kicker">RESPUESTA DE ENVIDO</p>`;
+
+        const pair = document.createElement("div");
+        pair.className = "decision-pair";
+
+        const btnQuiero = document.createElement("button");
+        btnQuiero.type = "button";
+        btnQuiero.className = "decision-btn is-accept-gold";
+        btnQuiero.disabled = deshabilitado;
+        btnQuiero.innerHTML = `<strong>¡Quiero!</strong><small>Comparar tantos</small>`;
+        btnQuiero.addEventListener("click", () => {
+            cerrarDrawersMovil();
+            onResponderEnvido("aceptar");
         });
+
+        const btnNoQuiero = document.createElement("button");
+        btnNoQuiero.type = "button";
+        btnNoQuiero.className = "decision-btn is-reject";
+        btnNoQuiero.disabled = deshabilitado;
+        btnNoQuiero.innerHTML = `<strong>No quiero</strong><small>Ceder los tantos</small>`;
+        btnNoQuiero.addEventListener("click", () => {
+            cerrarDrawersMovil();
+            onResponderEnvido("rechazar");
+        });
+
+        pair.appendChild(btnQuiero);
+        pair.appendChild(btnNoQuiero);
+        group.appendChild(pair);
+        elCalls.appendChild(group);
+
+        const subidas = [
+            { tipo: "ENVIDO", titulo: "Envido", sub: "+2 pts" },
+            { tipo: "REAL_ENVIDO", titulo: "Real", sub: "+3 pts" },
+            { tipo: "FALTA_ENVIDO", titulo: "Falta", sub: "Falta" }
+        ].filter(s => esCantoEnvidoValido(cantos, s.tipo));
+
+        if (subidas.length > 0) {
+            const subGroup = document.createElement("div");
+            subGroup.className = "call-group";
+            subGroup.innerHTML = `<p class="section-kicker">REDOBLAR LOS TANTOS</p>`;
+            subGroup.appendChild(crearFilaEnvido(subidas, (tipo) => onResponderEnvido("subir", tipo)));
+            elCalls.appendChild(subGroup);
+        }
         return;
     }
 
+    // 2. RESPUESTA DE TRUCO
     if (juego.estadoTruco.pendiente && juego.estadoTruco.equipoQueDebeResponder === "A") {
         if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Responder";
         actualizarBotonRapidoMovil({
@@ -759,64 +1250,66 @@ function renderBotonesCanto() {
         });
 
         const nivel = juego.estadoTruco.nivel;
-        const nombresSubida = { 1: "Quiero retruco", 2: "Quiero vale cuatro" };
-        elCalls.insertAdjacentHTML("beforeend", `<p class="section-kicker">RESPUESTA DE TRUCO</p>`);
-        elCalls.appendChild(crearBotonCanto({
-            titulo: "Quiero",
-            subtitulo: `Jugar por ${nivel + 1} tantos`,
-            variante: "call-green",
-            icono: "icon-truco.svg",
-            habilitado: true,
-            onClick: () => onResponderTruco("aceptar")
-        }));
-        elCalls.appendChild(crearBotonCanto({
-            titulo: "No quiero",
-            subtitulo: `Ceder ${nivel} ${nivel === 1 ? "tanto" : "tantos"}`,
-            variante: "call-gold",
-            icono: "icon-flag.svg",
-            habilitado: true,
-            onClick: () => onResponderTruco("rechazar")
-        }));
+        const nombresSubida = { 1: "¡Quiero retruco!", 2: "¡Quiero vale cuatro!" };
+
+        const group = document.createElement("div");
+        group.className = "call-group";
+        group.innerHTML = `<p class="section-kicker">RESPUESTA DE TRUCO</p>`;
+
+        const pair = document.createElement("div");
+        pair.className = "decision-pair";
+
+        const btnQuiero = document.createElement("button");
+        btnQuiero.type = "button";
+        btnQuiero.className = "decision-btn is-accept-green";
+        btnQuiero.disabled = deshabilitado;
+        btnQuiero.innerHTML = `<strong>¡Quiero!</strong><small>Jugar por ${nivel + 1} tantos</small>`;
+        btnQuiero.addEventListener("click", () => {
+            cerrarDrawersMovil();
+            onResponderTruco("aceptar");
+        });
+
+        const btnNoQuiero = document.createElement("button");
+        btnNoQuiero.type = "button";
+        btnNoQuiero.className = "decision-btn is-reject";
+        btnNoQuiero.disabled = deshabilitado;
+        btnNoQuiero.innerHTML = `<strong>No quiero</strong><small>Ceder ${nivel} ${nivel === 1 ? "tanto" : "tantos"}</small>`;
+        btnNoQuiero.addEventListener("click", () => {
+            cerrarDrawersMovil();
+            onResponderTruco("rechazar");
+        });
+
+        pair.appendChild(btnQuiero);
+        pair.appendChild(btnNoQuiero);
+        group.appendChild(pair);
+
         if (nivel < 3) {
-            elCalls.appendChild(crearBotonCanto({
+            group.appendChild(crearBotonCanto({
                 titulo: nombresSubida[nivel],
-                subtitulo: `Subir el valor a ${nivel + 2}`,
-                variante: "call-green",
+                subtitulo: `Redoblar la apuesta a ${nivel + 2} tantos`,
+                variante: "call-raise-truco",
                 icono: "icon-truco.svg",
                 habilitado: true,
                 onClick: () => onResponderTruco("subir")
             }));
         }
+        elCalls.appendChild(group);
+
         if (nivel === 1 && juego.resultadosBazas.length === 0 && !juego.estadoEnvido.jugado) {
-            elCalls.insertAdjacentHTML("beforeend", `<p class="section-kicker trick-kicker">EL ENVIDO ESTÁ PRIMERO</p>`);
-            elCalls.appendChild(crearBotonCanto({
-                titulo: "Envido",
-                subtitulo: "Cantar envido primero",
-                variante: "call-gold",
-                icono: "icon-envido.svg",
-                habilitado: true,
-                onClick: () => onCantarEnvido("ENVIDO")
-            }));
-            elCalls.appendChild(crearBotonCanto({
-                titulo: "Real envido",
-                subtitulo: "Cantar real primero",
-                variante: "call-gold",
-                icono: "icon-envido.svg",
-                habilitado: true,
-                onClick: () => onCantarEnvido("REAL_ENVIDO")
-            }));
-            elCalls.appendChild(crearBotonCanto({
-                titulo: "Falta envido",
-                subtitulo: "Por lo que falta",
-                variante: "call-gold",
-                icono: "icon-envido.svg",
-                habilitado: true,
-                onClick: () => onCantarEnvido("FALTA_ENVIDO")
-            }));
+            const envGroup = document.createElement("div");
+            envGroup.className = "call-group";
+            envGroup.innerHTML = `<p class="section-kicker">EL ENVIDO ESTÁ PRIMERO</p>`;
+            envGroup.appendChild(crearFilaEnvido([
+                { tipo: "ENVIDO", titulo: "Envido", sub: "2 pts" },
+                { tipo: "REAL_ENVIDO", titulo: "Real", sub: "3 pts" },
+                { tipo: "FALTA_ENVIDO", titulo: "Falta", sub: "Falta" }
+            ], (tipo) => onCantarEnvido(tipo)));
+            elCalls.appendChild(envGroup);
         }
         return;
     }
 
+    // 3. TURNO NORMAL DEL JUGADOR O ESPERA
     if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Cantos";
 
     const puedeCantarEnvido =
@@ -848,57 +1341,61 @@ function renderBotonesCanto() {
         actualizarBotonRapidoMovil(null);
     }
 
-    elCalls.insertAdjacentHTML("beforeend", `<p class="section-kicker">POR LOS TANTOS</p>`);
-    elCalls.appendChild(crearBotonCanto({
-        titulo: "Envido",
-        subtitulo: "Vale 2 si quiere",
-        variante: "call-gold",
-        icono: "icon-envido.svg",
-        habilitado: puedeCantarEnvido,
-        onClick: () => onCantarEnvido("ENVIDO")
-    }));
-    elCalls.appendChild(crearBotonCanto({
-        titulo: "Real envido",
-        subtitulo: "Vale 3 si quiere",
-        variante: "call-gold",
-        icono: "icon-envido.svg",
-        habilitado: puedeCantarEnvido,
-        onClick: () => onCantarEnvido("REAL_ENVIDO")
-    }));
-    elCalls.appendChild(crearBotonCanto({
-        titulo: "Falta envido",
-        subtitulo: "Por lo que falta",
-        variante: "call-gold",
-        icono: "icon-envido.svg",
-        habilitado: puedeCantarEnvido,
-        onClick: () => onCantarEnvido("FALTA_ENVIDO")
-    }));
+    if (puedeCantarEnvido) {
+        const envGroup = document.createElement("div");
+        envGroup.className = "call-group";
+        envGroup.innerHTML = `<p class="section-kicker">CANTAR TANTOS (1ª VUELTA)</p>`;
+        envGroup.appendChild(crearFilaEnvido([
+            { tipo: "ENVIDO", titulo: "Envido", sub: "2 pts" },
+            { tipo: "REAL_ENVIDO", titulo: "Real", sub: "3 pts" },
+            { tipo: "FALTA_ENVIDO", titulo: "Falta", sub: "Falta" }
+        ], (tipo) => onCantarEnvido(tipo)));
+        elCalls.appendChild(envGroup);
+    }
 
-    elCalls.insertAdjacentHTML("beforeend", `<p class="section-kicker trick-kicker">POR LA MANO</p>`);
-    elCalls.appendChild(crearBotonCanto({
-        titulo: "Truco",
-        subtitulo: "Subí el valor a 2",
-        variante: "call-green",
-        icono: "icon-truco.svg",
-        habilitado: puedeSubirTruco && juego.estadoTruco.nivel === 0,
-        onClick: () => onCantarTruco()
-    }));
-    elCalls.appendChild(crearBotonCanto({
-        titulo: "Retruco",
-        subtitulo: "Subí el valor a 3",
-        variante: "call-green",
-        icono: "icon-truco.svg",
-        habilitado: puedeSubirTruco && juego.estadoTruco.nivel === 1,
-        onClick: () => onCantarTruco()
-    }));
-    elCalls.appendChild(crearBotonCanto({
-        titulo: "Vale cuatro",
-        subtitulo: "Subí el valor a 4",
-        variante: "call-green",
-        icono: "icon-truco.svg",
-        habilitado: puedeSubirTruco && juego.estadoTruco.nivel === 2,
-        onClick: () => onCantarTruco()
-    }));
+    const trucoGroup = document.createElement("div");
+    trucoGroup.className = "call-group";
+    trucoGroup.innerHTML = `<p class="section-kicker">APUESTA DE LA MANO</p>`;
+
+    const infoTruco = {
+        0: { titulo: "Cantar Truco", sub: "Subir el valor de la mano a 2 tantos", variante: "call-green" },
+        1: { titulo: "Cantar Retruco", sub: "Subir el valor de la mano a 3 tantos", variante: "call-raise-truco" },
+        2: { titulo: "Cantar Vale cuatro", sub: "Subir el valor de la mano a 4 tantos", variante: "call-raise-truco" }
+    };
+
+    if (puedeSubirTruco && infoTruco[juego.estadoTruco.nivel]) {
+        const item = infoTruco[juego.estadoTruco.nivel];
+        trucoGroup.appendChild(crearBotonCanto({
+            titulo: item.titulo,
+            subtitulo: item.sub,
+            variante: item.variante,
+            icono: "icon-truco.svg",
+            habilitado: true,
+            onClick: () => onCantarTruco()
+        }));
+    } else {
+        let tituloInfo = "Esperando jugada";
+        let descInfo = "Jugá una carta de tu mano o aguardá el turno de Carpincho.";
+        if (juego.estadoTruco.nivel >= 3) {
+            tituloInfo = "Vale cuatro en juego";
+            descInfo = "La mano ya alcanzó su apuesta máxima (4 tantos).";
+        } else if (juego.estadoTruco.nivel > 0 && juego.estadoTruco.equipoQuePuedeSubir === "B") {
+            const nombreNivel = juego.estadoTruco.nivel === 1 ? "Truco" : "Retruco";
+            tituloInfo = `${nombreNivel} querido`;
+            descInfo = "Solo Carpincho tiene el turno para subir la apuesta.";
+        } else if (!esTurnoHumano) {
+            tituloInfo = "Turno de Carpincho";
+            descInfo = "Podrás cantar cuando vuelva a ser tu turno.";
+        }
+        trucoGroup.insertAdjacentHTML("beforeend", `
+            <div class="status-info-card">
+                <strong>${tituloInfo}</strong>
+                <span>${descInfo}</span>
+            </div>
+        `);
+    }
+
+    elCalls.appendChild(trucoGroup);
 }
 
 function renderBotonMazo() {
@@ -908,7 +1405,7 @@ function renderBotonMazo() {
     if (juego.resultadosBazas.length === 0 && !juego.estadoEnvido.jugado && !juego.estadoEnvido.pendiente) {
         costoMazo += 1;
     }
-    elFoldButton.innerHTML = `<span><img src="../src/img/assets/icon-flag.svg" alt="">Irse al mazo</span><small>Cedés la mano · <b>${costoMazo}</b> ${costoMazo === 1 ? "tanto" : "tantos"}</small>`;
+    elFoldButton.innerHTML = `<span><img src="../src/img/assets/icon-flag.svg" alt="">Irse al mazo</span><small>Cede <b>${costoMazo}</b> ${costoMazo === 1 ? "tanto" : "tantos"}</small>`;
     elFoldButton.disabled = estaBloqueadaInteraccion() || juego.partidaTerminada || juego.estadoEnvido.pendiente;
 }
 
@@ -916,7 +1413,9 @@ function renderBotonMazo() {
 function onJugarCarta(carta) {
     const res = juego.jugarCarta(HUMANO_ID, carta.id);
     if (res.error) return;
+    ultimaCartaJugadaHumano = carta;
     mesaVisual.push({ jugadorId: HUMANO_ID, carta });
+    registrarEventoMano(`Jugaste ${formatearCarta(carta)}`);
     if (res.rondaTerminada) {
         cartasVisiblesHumano = cartasVisiblesHumano.filter(c => c.id !== carta.id);
         cerrarRondaVisual(res.ganadorRonda, res.puntosGanados);
@@ -933,7 +1432,9 @@ function onCantarTruco() {
     rondaStats.humanoCantoTruco = true;
     registrarAprendizajeRival(juego, { tipo: "RIVAL_CANTO_TRUCO" });
     const nombres = { 1: "¡Truco!", 2: "¡Retruco!", 3: "¡Vale cuatro!" };
-    mostrarMensaje(`Cantaste ${nombres[juego.estadoTruco.nivel]}`);
+    const frase = nombres[juego.estadoTruco.nivel];
+    registrarEventoMano(`Cantaste ${frase}`);
+    mostrarMensaje(`Cantaste ${frase}`);
     render();
     verificarTurnoBot();
 }
@@ -946,10 +1447,13 @@ function onResponderTruco(accion) {
     const res = juego.responderTruco(HUMANO_ID, accion);
     if (res.error) return;
     if (accion === "rechazar") {
+        registrarEventoMano("Dijiste no quiero al truco");
         cerrarRondaVisual(res.ganadorRonda, res.puntosGanados, "Dijiste no quiero");
         return;
     }
-    mostrarMensaje(accion === "aceptar" ? "Dijiste quiero" : "Subiste el canto");
+    const msg = accion === "aceptar" ? "Dijiste quiero" : "Subiste el canto";
+    registrarEventoMano(msg);
+    mostrarMensaje(msg);
     render();
     verificarTurnoBot();
 }
@@ -960,7 +1464,9 @@ function onCantarEnvido(tipoCanto) {
     rondaStats.humanoCantoEnvido = true;
     registrarAprendizajeRival(juego, { tipo: "RIVAL_CANTO_ENVIDO" });
     const sufijo = juego.trucoEnSuspenso ? " (está primero)" : "";
-    mostrarMensaje(`Cantaste ${NOMBRES_CANTO_ENVIDO[tipoCanto]}${sufijo}`);
+    const msg = `Cantaste ${NOMBRES_CANTO_ENVIDO[tipoCanto]}${sufijo}`;
+    registrarEventoMano(msg);
+    mostrarMensaje(msg);
     render();
     verificarTurnoBot();
 }
@@ -977,18 +1483,22 @@ function onResponderEnvido(accion, nuevoCanto = null) {
     const res = juego.responderEnvido(HUMANO_ID, accion, nuevoCanto);
     if (res.error) return;
     if (!res.envidoResuelto) {
-        mostrarMensaje(`Subiste a ${NOMBRES_CANTO_ENVIDO[nuevoCanto]}`);
+        const msg = `Subiste a ${NOMBRES_CANTO_ENVIDO[nuevoCanto]}`;
+        registrarEventoMano(msg);
+        mostrarMensaje(msg);
         render();
         verificarTurnoBot();
     } else if (accion === "rechazar") {
         if (juego.partidaTerminada && guardarPartidaEnHistorial) {
             guardarPartidaEnHistorial(juego, true);
         }
-        elRivalStatus.textContent = `Sumó ${res.puntosGanados} pt`;
+        elRivalStatus.textContent = "Esperando";
+        registrarEventoMano(`No quisiste el envido (Carpincho +${res.puntosGanados})`);
         mostrarMensaje(`No quisiste · Carpincho suma ${res.puntosGanados}`);
         render();
         verificarTurnoBot();
     } else {
+        tantosEnvidoReveladosHumano = tantosHumano;
         registrarAprendizajeRival(juego, {
             tipo: "SHOWDOWN_ENVIDO",
             cantoRival: rondaStats.humanoCantoEnvido,
@@ -998,7 +1508,8 @@ function onResponderEnvido(accion, nuevoCanto = null) {
             guardarPartidaEnHistorial(juego, true);
         }
         const quien = res.ganador === "A" ? "Ganaste el envido" : "Ganó Carpincho";
-        elRivalStatus.textContent = `${tantosBot} de envido`;
+        elRivalStatus.textContent = "Esperando";
+        registrarEventoMano(`Envido: ${tantosHumano} vs ${tantosBot} · ${quien} (+${res.puntosGanados})`);
         mostrarMensaje(`Vos: ${tantosHumano} · Carpincho: ${tantosBot} · ${quien} (+${res.puntosGanados})`);
         render();
         abrirModalEnvido({
@@ -1017,6 +1528,7 @@ elFoldButton.addEventListener("click", () => {
     registrarAprendizajeRival(juego, { tipo: "RIVAL_AL_MAZO" });
     const res = juego.irseAlMazo(HUMANO_ID);
     if (res.error) return;
+    registrarEventoMano("Te fuiste al mazo");
     cerrarRondaVisual(res.ganadorRonda, res.puntosGanados, "Te fuiste al mazo");
 });
 
@@ -1043,18 +1555,49 @@ function verificarTurnoBot() {
         const cartasBotAntes = [...bot.cartas];
         const cadenaCantosAntes = [...juego.estadoEnvido.cantos];
         const eraManoHumano = juego.obtenerEquipoMano() === "A";
+
+        // Contexto de la baza actual antes de que tire el Bot
+        const indiceBazaActual = juego.resultadosBazas.length;
+        const jugadasEnEstaBaza = mesaVisual.slice(indiceBazaActual * 2);
+        const cartaHumanoEnEstaBaza =
+            jugadasEnEstaBaza.length === 1 && jugadasEnEstaBaza[0].jugadorId === HUMANO_ID
+                ? jugadasEnEstaBaza[0].carta
+                : null;
+
         const ejecucion = ejecutarTurnoBot(juego, BOT_ID);
         if (!ejecucion) {
             render();
             return;
         }
         const { decision, resultado } = ejecucion;
+
         if (decision.tipo === "JUGAR_CARTA") {
             const cartaTirada = cartasBotAntes.find(c => c.id === decision.cartaId);
             if (cartaTirada) {
                 mesaVisual.push({ jugadorId: BOT_ID, carta: cartaTirada });
+                const txtCarta = `Jugó ${formatearCarta(cartaTirada)}`;
+                elRivalStatus.textContent = txtCarta;
+                registrarEventoMano(`Carpincho ${txtCarta.toLowerCase()}`);
             }
-            elRivalStatus.textContent = `Jugó ${formatearCarta(cartaTirada)}`;
+
+            // Primero chequear momentos épicos (Macho vs Hembra, 3ra baza, etc.)
+            const fraseEpica = detectarMomentoEpico(
+                cartaTirada,
+                cartaHumanoEnEstaBaza,
+                indiceBazaActual,
+                resultado.rondaTerminada,
+                resultado.ganadorRonda
+            );
+
+            if (fraseEpica) {
+                mostrarGloboCarpincho(fraseEpica, "banter", 4100);
+            } else {
+                const charlaPicara = generarCharlaNormalCarpincho();
+                if (charlaPicara) {
+                    mostrarGloboCarpincho(charlaPicara, "banter", 3400);
+                }
+            }
+
             if (resultado.rondaTerminada) {
                 cartasVisiblesBotCount = Math.max(0, cartasVisiblesBotCount - 1);
                 cerrarRondaVisual(resultado.ganadorRonda, resultado.puntosGanados);
@@ -1062,11 +1605,14 @@ function verificarTurnoBot() {
             }
         } else if (decision.tipo === "CANTAR_ENVIDO") {
             const txt = NOMBRES_CANTO_ENVIDO[decision.tipoCanto];
-            elRivalStatus.textContent = `¡${txt}!`;
-            mostrarGloboCarpincho(`¡${txt}!`, "envido");
+            const claveFrase = `CANTAR_${decision.tipoCanto}`;
+            elRivalStatus.textContent = "Esperando";
+            mostrarGloboCarpincho(obtenerFraseAccionCarpincho(claveFrase), "envido", 3300);
             mostrarMensaje(`Carpincho cantó ${txt}`);
+            registrarEventoMano(`Carpincho cantó ${txt}`);
         } else if (decision.tipo === "RESPONDER_ENVIDO") {
             if (decision.accion === "aceptar") {
+                tantosEnvidoReveladosHumano = tantosHumano;
                 registrarAprendizajeRival(juego, {
                     tipo: "SHOWDOWN_ENVIDO",
                     cantoRival: rondaStats.humanoCantoEnvido,
@@ -1076,9 +1622,10 @@ function verificarTurnoBot() {
                     guardarPartidaEnHistorial(juego, true);
                 }
                 const quien = resultado.ganador === "A" ? "Ganaste vos" : "Ganó Carpincho";
-                elRivalStatus.textContent = `Quiero (${tantosBot})`;
-                mostrarGloboCarpincho("¡Quiero!", "envido");
+                elRivalStatus.textContent = "Esperando";
+                mostrarGloboCarpincho(obtenerFraseAccionCarpincho("ACEPTAR_ENVIDO"), "envido", 3200);
                 mostrarMensaje(`Quiero · Vos: ${tantosHumano} · Carpincho: ${tantosBot} · ${quien} (+${resultado.puntosGanados})`);
+                registrarEventoMano(`Envido: ${tantosHumano} vs ${tantosBot} · ${quien} (+${resultado.puntosGanados})`);
                 sincronizarCartasVisibles();
                 render();
                 abrirModalEnvido({
@@ -1094,9 +1641,11 @@ function verificarTurnoBot() {
                 if (juego.partidaTerminada && guardarPartidaEnHistorial) {
                     guardarPartidaEnHistorial(juego, true);
                 }
-                elRivalStatus.textContent = "No quiero";
-                mostrarGloboCarpincho("No quiero", "reject");
+                elRivalStatus.textContent = "Esperando";
+                const claveRechazo = cadenaCantosAntes.length > 1 ? "RECHAZAR_ENVIDO_SUBIDO" : "RECHAZAR_ENVIDO";
+                mostrarGloboCarpincho(obtenerFraseAccionCarpincho(claveRechazo), "reject", 3500);
                 mostrarMensaje(`Carpincho no quiso (+${resultado.puntosGanados})`);
+                registrarEventoMano(`Carpincho no quiso el envido (+${resultado.puntosGanados})`);
                 bloqueadoPorAnimacion = true;
                 sincronizarCartasVisibles();
                 render();
@@ -1104,40 +1653,53 @@ function verificarTurnoBot() {
                     bloqueadoPorAnimacion = false;
                     render();
                     verificarTurnoBot();
-                }, 1150);
+                }, 1300);
                 return;
             } else {
                 const txt = NOMBRES_CANTO_ENVIDO[decision.nuevoCanto];
-                elRivalStatus.textContent = `¡${txt}!`;
-                mostrarGloboCarpincho(`¡${txt}!`, "envido");
+                const mapaSubida = {
+                    ENVIDO: "SUBIR_ENVIDO_ENVIDO",
+                    REAL_ENVIDO: "SUBIR_ENVIDO_REAL",
+                    FALTA_ENVIDO: "SUBIR_ENVIDO_FALTA"
+                };
+                elRivalStatus.textContent = "Esperando";
+                mostrarGloboCarpincho(obtenerFraseAccionCarpincho(mapaSubida[decision.nuevoCanto]), "envido", 3300);
                 mostrarMensaje(`Carpincho subió a ${txt}`);
+                registrarEventoMano(`Carpincho subió a ${txt}`);
             }
         } else if (decision.tipo === "CANTAR_TRUCO") {
             const nombres = { 1: "¡Truco!", 2: "¡Retruco!", 3: "¡Vale cuatro!" };
-            const frase = nombres[juego.estadoTruco.nivel];
-            elRivalStatus.textContent = frase;
-            mostrarGloboCarpincho(frase, "truco");
+            const nivelActual = juego.estadoTruco.nivel;
+            const frase = nombres[nivelActual];
+            elRivalStatus.textContent = "Esperando";
+            mostrarGloboCarpincho(obtenerFraseAccionCarpincho(`CANTAR_TRUCO_${nivelActual}`), "truco", 3300);
             mostrarMensaje(`Carpincho cantó ${frase}`);
+            registrarEventoMano(`Carpincho cantó ${frase}`);
         } else if (decision.tipo === "RESPONDER_TRUCO") {
             if (decision.accion === "rechazar") {
-                elRivalStatus.textContent = "No quiero";
-                mostrarGloboCarpincho("No quiero", "reject");
+                elRivalStatus.textContent = "Esperando";
+                mostrarGloboCarpincho(obtenerFraseAccionCarpincho("RECHAZAR_TRUCO"), "reject", 3300);
+                registrarEventoMano("Carpincho no quiso el truco");
                 cerrarRondaVisual(resultado.ganadorRonda, resultado.puntosGanados, "Carpincho no quiso");
                 return;
             } else if (decision.accion === "aceptar") {
-                elRivalStatus.textContent = "¡Quiero!";
-                mostrarGloboCarpincho("¡Quiero!", "truco");
+                elRivalStatus.textContent = "Esperando";
+                mostrarGloboCarpincho(obtenerFraseAccionCarpincho("ACEPTAR_TRUCO"), "truco", 3200);
                 mostrarMensaje("Carpincho aceptó el truco");
+                registrarEventoMano("Carpincho dijo quiero");
             } else {
                 const nombres = { 2: "¡Quiero retruco!", 3: "¡Quiero vale cuatro!" };
-                const frase = nombres[juego.estadoTruco.nivel];
-                elRivalStatus.textContent = frase;
-                mostrarGloboCarpincho(frase, "truco");
+                const nivelActual = juego.estadoTruco.nivel;
+                const frase = nombres[nivelActual];
+                elRivalStatus.textContent = "Esperando";
+                mostrarGloboCarpincho(obtenerFraseAccionCarpincho(`CANTAR_TRUCO_${nivelActual}`), "truco", 3300);
                 mostrarMensaje(`Carpincho dijo ${frase}`);
+                registrarEventoMano(`Carpincho dijo ${frase}`);
             }
         } else if (decision.tipo === "IRSE_AL_MAZO") {
-            elRivalStatus.textContent = "Me voy al mazo";
-            mostrarGloboCarpincho("Me voy al mazo", "reject");
+            elRivalStatus.textContent = "Esperando";
+            mostrarGloboCarpincho(obtenerFraseAccionCarpincho("IRSE_AL_MAZO"), "reject", 3300);
+            registrarEventoMano("Carpincho se fue al mazo");
             cerrarRondaVisual(resultado.ganadorRonda, resultado.puntosGanados, "Carpincho se fue al mazo");
             return;
         }
@@ -1166,7 +1728,10 @@ function cerrarRondaVisual(ganadorEquipo, puntos, motivo = "") {
     render();
     setTimeout(() => {
         bloqueadoPorAnimacion = false;
+        numeroMano += 1;
         mesaVisual = [];
+        limpiarHistorialMano();
+        animarReparto = true;
         sincronizarCartasVisibles();
         prepararTrackingNuevaRonda();
         if (!juego.partidaTerminada) {
@@ -1182,4 +1747,5 @@ inicializarEventosDificultad();
 inicializarEventosMovil();
 actualizarUIBadgesDificultad();
 marcarOpcionModal(dificultadActual);
+limpiarHistorialMano();
 render();
