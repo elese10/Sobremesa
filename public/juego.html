@@ -142,16 +142,23 @@
                 </div>
                 <div class="table-stitch" aria-hidden="true"></div>
 
-                <!-- CARTELITO EN LA MESA CON LOS TANTOS EN JUEGO -->
-                <div class="table-stakes-plaque" id="table-stakes-badge" aria-live="polite">
-                    <span class="plaque-dot" aria-hidden="true"></span>
-                    <span class="plaque-label" id="table-stakes-label">MANO SIMPLE</span>
-                    <span class="plaque-sep" aria-hidden="true">·</span>
-                    <strong class="plaque-value" id="table-stakes-value">1 tanto</strong>
+                <!-- CARTELITO EN LA MESA CON LOS TANTOS EN JUEGO (CENTRADO ARRIBA ENTRE EL BORDE DE LA MESA Y LAS CARTAS) -->
+                <div class="table-top-zone">
+                    <div class="table-stakes-plaque" id="table-stakes-badge" aria-live="polite">
+                        <span class="plaque-dot" aria-hidden="true"></span>
+                        <span class="plaque-label" id="table-stakes-label">MANO SIMPLE</span>
+                        <span class="plaque-sep" aria-hidden="true">·</span>
+                        <strong class="plaque-value" id="table-stakes-value">1 tanto</strong>
+                    </div>
                 </div>
 
+                <!-- CARTAS JUGADAS SIEMPRE CENTRADAS EN EL MEDIO DE LA MESA -->
                 <div class="table-center">
                     <div class="table-cards" id="table-cards" aria-label="Cartas jugadas en la mesa"></div>
+                </div>
+
+                <!-- MENSAJES DE RONDA EN EL ESPACIO INFERIOR -->
+                <div class="table-bottom-zone">
                     <p class="round-message" id="round-message" aria-live="polite"></p>
                 </div>
 
@@ -204,24 +211,26 @@
 
             <div class="action-drawer-body" id="action-drawer-body">
                 <div class="mobile-drawer-head">
-                    <span>Cantos y opciones</span>
-                    <button type="button" class="mobile-drawer-close" id="mobile-drawer-close" aria-label="Cerrar menú de cantos">Listo ▾</button>
+                    <span id="mobile-drawer-title">Cantos</span>
+                    <button type="button" class="mobile-drawer-close" id="mobile-drawer-close" aria-label="Cerrar menú de cantos">Cerrar ▾</button>
                 </div>
 
                 <div class="action-scroll-area">
                     <section class="calls" aria-label="Cantos disponibles"></section>
-
-                    <!-- MENÚ DESPLEGABLE: HISTORIAL DE LA MANO -->
-                    <details class="hand-log-accordion" id="hand-log-details">
-                        <summary class="hand-log-summary">
-                            <span>Historial de la mano</span>
-                            <span class="log-badge" id="hand-log-count">0</span>
-                        </summary>
-                        <ul class="hand-log-list" id="hand-log-list">
-                            <li class="log-empty">Todavía no hubo jugadas en esta mano.</li>
-                        </ul>
-                    </details>
                 </div>
+            </div>
+
+            <div class="action-meta-footer">
+                <!-- MENÚ DESPLEGABLE: HISTORIAL DE LA MANO -->
+                <details class="hand-log-accordion" id="hand-log-details">
+                    <summary class="hand-log-summary">
+                        <span>Historial de la mano</span>
+                        <span class="log-badge" id="hand-log-count">0</span>
+                    </summary>
+                    <ul class="hand-log-list" id="hand-log-list">
+                        <li class="log-empty">Todavía no hubo jugadas en esta mano.</li>
+                    </ul>
+                </details>
 
                 <div class="panel-footer">
                     <button type="button" class="fold-button">

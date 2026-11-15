@@ -637,7 +637,7 @@ body.game-page {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 36px 12px 14px;
+    padding: 14px 12px;
     overflow: hidden;
 }
 
@@ -666,13 +666,21 @@ body.game-page {
     pointer-events: none;
 }
 
+/* ZONAS SUPERIOR E INFERIOR SIMÉTRICAS PARA QUE LAS CARTAS QUEDEN BIEN CENTRADAS EN EL MEDIO */
+.table-top-zone,
+.table-bottom-zone {
+    position: relative;
+    z-index: 4;
+    flex: 1 1 0;
+    min-height: 36px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 /* CARTELITO EN LA MESA: TANTOS EN JUEGO */
 .table-stakes-plaque {
-    position: absolute;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 4;
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -700,9 +708,9 @@ body.game-page {
 }
 
 @keyframes plaquePulse {
-    0% { transform: translateX(-50%) scale(1); }
-    45% { transform: translateX(-50%) scale(1.1); }
-    100% { transform: translateX(-50%) scale(1); }
+    0% { transform: scale(1); }
+    45% { transform: scale(1.08); }
+    100% { transform: scale(1); }
 }
 
 .plaque-dot {
@@ -745,12 +753,12 @@ body.game-page {
 .table-center {
     position: relative;
     z-index: 2;
+    flex-shrink: 0;
     width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
 }
 
 .table-cards {
@@ -780,8 +788,8 @@ body.game-page {
 }
 
 .table-card-slot {
-    width: clamp(72px, 9.6vh, 92px);
-    height: clamp(103px, 13.7vh, 131px);
+    width: clamp(70px, 9.2vh, 90px);
+    height: clamp(100px, 13.1vh, 128px);
     border-radius: 8px;
     border: 1px dashed rgba(244, 239, 226, 0.16);
     background: rgba(0, 0, 0, 0.12);
@@ -920,8 +928,8 @@ body.game-page {
 
 .playing-card {
     position: relative;
-    width: clamp(110px, 15.2vh, 138px);
-    height: clamp(157px, 21.7vh, 197px);
+    width: clamp(104px, 14.3vh, 134px);
+    height: clamp(148px, 20.4vh, 190px);
     padding: 0;
     border: 2.5px solid rgba(255, 255, 255, 0.92);
     border-radius: 12px;
@@ -1019,6 +1027,13 @@ body.game-page {
     flex-direction: column;
     gap: 12px;
     padding-right: 2px;
+}
+
+.action-meta-footer {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
 .mobile-drawer-head,
@@ -2016,12 +2031,16 @@ body.game-page {
     }
 
     .table-board {
-        padding: 32px 10px 10px;
+        padding: 11px 10px;
         border-radius: 20px;
     }
 
+    .table-top-zone,
+    .table-bottom-zone {
+        min-height: 30px;
+    }
+
     .table-stakes-plaque {
-        top: 10px;
         padding: 3px 10px;
     }
 
@@ -2030,13 +2049,13 @@ body.game-page {
 
     .table-cards { gap: 8px; }
     .baza-pair { padding: 4px; gap: 4px; border-radius: 10px; }
-    .table-card-slot { width: 54px; height: 77px; }
+    .table-card-slot { width: 52px; height: 74px; }
     .mate-set, .table-motto { display: none; }
 
     .hand { gap: 11px; }
     .playing-card {
-        width: 92px;
-        height: 132px;
+        width: 88px;
+        height: 124px;
         border-radius: 10px;
     }
 
@@ -2048,6 +2067,7 @@ body.game-page {
         flex-shrink: 0;
         padding: 8px 10px;
         border-radius: 14px;
+        gap: 6px;
         z-index: 40;
     }
 
@@ -2087,6 +2107,10 @@ body.game-page {
         gap: 6px;
     }
 
+    .mobile-quick-controls:empty {
+        display: none;
+    }
+
     .mobile-quick-controls.is-grid-3 {
         display: grid;
         grid-template-columns: 1fr 1fr 1fr;
@@ -2117,7 +2141,7 @@ body.game-page {
     .mobile-quick-btn,
     .mobile-menu-toggle {
         height: 36px;
-        padding: 0 10px;
+        padding: 0 11px;
         border-radius: 10px;
         border: 1px solid rgba(244, 239, 226, 0.24);
         background: rgba(255, 255, 255, 0.08);
@@ -2184,15 +2208,16 @@ body.game-page {
         transform: rotate(180deg);
     }
 
+    /* MENÚ DESPLEGABLE SOLO PARA CANTOS (SIN QUIERO/NO QUIERO REPETIDO NI MAZO/HISTORIAL) */
     .action-drawer-body {
         display: none;
         position: absolute;
         left: 0;
         right: 0;
         bottom: calc(100% + 6px);
-        max-height: 64dvh;
+        max-height: 60dvh;
         background: #12332b;
-        border: 1px solid rgba(244, 239, 226, 0.2);
+        border: 1px solid rgba(244, 239, 226, 0.22);
         border-radius: 16px;
         padding: 12px;
         box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.55);
@@ -2201,6 +2226,10 @@ body.game-page {
 
     .action-column.is-open .action-drawer-body {
         display: flex;
+    }
+
+    .action-drawer-body .is-mobile-redundant-response {
+        display: none;
     }
 
     .mobile-drawer-head {
@@ -2219,9 +2248,72 @@ body.game-page {
         background: rgba(255, 255, 255, 0.08);
         color: var(--cream);
         border-radius: 8px;
-        padding: 4px 9px;
+        padding: 4px 10px;
         font-size: 0.73rem;
         font-weight: 600;
         cursor: pointer;
+    }
+
+    /* HISTORIAL DE LA MANO E IRSE AL MAZO SIEMPRE AFUERA DEL DESPLEGABLE EN MÓVIL */
+    .action-meta-footer {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        align-items: stretch;
+        position: relative;
+    }
+
+    .hand-log-accordion {
+        border-radius: 10px;
+        overflow: visible;
+    }
+
+    .hand-log-summary {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 0.7rem;
+        border-radius: 10px;
+        white-space: nowrap;
+    }
+
+    .hand-log-accordion[open] .hand-log-list {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(100% + 6px);
+        max-height: 150px;
+        background: #12332b;
+        border: 1px solid rgba(244, 239, 226, 0.22);
+        border-radius: 12px;
+        box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.52);
+        z-index: 46;
+    }
+
+    .panel-footer {
+        padding-top: 0;
+        border-top: none;
+    }
+
+    .fold-button {
+        height: 32px;
+        padding: 0 9px;
+        border-radius: 10px;
+        gap: 4px;
+    }
+
+    .fold-button span {
+        font-size: 0.71rem;
+        gap: 5px;
+        white-space: nowrap;
+    }
+
+    .fold-button span img {
+        width: 12px;
+        height: 12px;
+    }
+
+    .fold-button small {
+        font-size: 0.65rem;
+        white-space: nowrap;
     }
 }

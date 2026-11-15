@@ -91,6 +91,7 @@ const elRoundMessage = document.getElementById("round-message");
 const elDrawerBackdrop = document.getElementById("drawer-backdrop");
 const elActionColumn = document.getElementById("action-column");
 const elActionHeaderRow = document.querySelector(".action-header-row");
+const elMobileDrawerTitle = document.getElementById("mobile-drawer-title");
 const elMobileDrawerClose = document.getElementById("mobile-drawer-close");
 const elMobileQuickControls = document.getElementById("mobile-quick-controls");
 const elMobileQuickAction = document.getElementById("mobile-quick-action");
@@ -103,6 +104,7 @@ const elTurnTitle = document.getElementById("turn-title");
 const elTurnCaption = document.getElementById("turn-caption");
 const elCalls = document.querySelector(".calls");
 const elFoldButton = document.querySelector(".fold-button");
+const elHandLogDetails = document.getElementById("hand-log-details");
 const elHandLogList = document.getElementById("hand-log-list");
 const elHandLogCount = document.getElementById("hand-log-count");
 
@@ -644,11 +646,18 @@ if (elRulesModal) {
 }
 
 /* ================= DRAWERS MÓVILES ================= */
+function esPantallaMovil() {
+    return window.innerWidth <= 767;
+}
+
 function cerrarDrawersMovil() {
     if (elScoreColumn) elScoreColumn.classList.remove("is-open");
     if (elMobileScoreToggle) elMobileScoreToggle.setAttribute("aria-expanded", "false");
     if (elActionColumn) elActionColumn.classList.remove("is-open");
     if (elMobileCallsToggle) elMobileCallsToggle.setAttribute("aria-expanded", "false");
+    if (esPantallaMovil() && elHandLogDetails && elHandLogDetails.open) {
+        elHandLogDetails.open = false;
+    }
     if (elDrawerBackdrop) elDrawerBackdrop.hidden = true;
 }
 
@@ -673,6 +682,26 @@ function inicializarEventosMovil() {
                 elActionColumn.classList.add("is-open");
                 elMobileCallsToggle.setAttribute("aria-expanded", "true");
                 if (elDrawerBackdrop) elDrawerBackdrop.hidden = false;
+            }
+        });
+    }
+
+    if (elHandLogDetails) {
+        elHandLogDetails.addEventListener("toggle", () => {
+            if (!esPantallaMovil()) return;
+            if (elHandLogDetails.open) {
+                if (elScoreColumn) elScoreColumn.classList.remove("is-open");
+                if (elMobileScoreToggle) elMobileScoreToggle.setAttribute("aria-expanded", "false");
+                if (elActionColumn) elActionColumn.classList.remove("is-open");
+                if (elMobileCallsToggle) elMobileCallsToggle.setAttribute("aria-expanded", "false");
+                if (elDrawerBackdrop) elDrawerBackdrop.hidden = false;
+            } else {
+                const otroAbierto =
+                    (elScoreColumn && elScoreColumn.classList.contains("is-open")) ||
+                    (elActionColumn && elActionColumn.classList.contains("is-open"));
+                if (!otroAbierto && elDrawerBackdrop) {
+                    elDrawerBackdrop.hidden = true;
+                }
             }
         });
     }
@@ -1131,11 +1160,11 @@ function crearFilaEnvido(subidasDisponibles, onSelect) {
 }
 
 /**
- * Configura la barra inferior en móvil según el estado exacto de la jugada:
- * - Turno libre sin cantos pendientes -> Solo desplegable "Cantos ▲"
- * - Truco / Retruco / Real Envido pendiente -> 3 botones directos (Quiero, No quiero, Subida), sin desplegable
- * - Vale cuatro / Falta Envido pendiente -> 2 botones directos (Quiero, No quiero), sin desplegable
- * - Envido pendiente con múltiples subidas -> Quiero, No quiero + desplegable "Subir envido ▲"
+ * Configura la barra inferior en móvil según las opciones reales de canto:
+ * - Solo muestra el menú desplegable cuando hay más de una opción real (1ª vuelta con Envido disponible, o al subir Envido).
+ * - Cuando pasó el envido y solo queda Truco / Retruco / Vale cuatro, muestra ese único botón directo sin desplegable.
+ * - Cuando te cantan Truco, Retruco o Real Envido, muestra 3 botones directos (Quiero, No quiero, Subida) sin desplegable.
+ * - Cuando te cantan Vale cuatro o Falta Envido, muestra 2 botones directos (Quiero, No quiero) sin desplegable.
  */
 function configurarBarraMovil({
     apilado = false,
@@ -1143,15 +1172,19 @@ function configurarBarraMovil({
     accionPrincipal = null,
     accionRechazo = null,
     accionSubida = null,
-    mostrarDesplegable = true,
+    mostrarDesplegable = false,
     textoDesplegable = "Cantos",
-    claseDesplegable = ""
+    claseDesplegable = "",
+    tituloDrawer = "Cantos"
 }) {
     if (elActionHeaderRow) {
         elActionHeaderRow.classList.toggle("is-stacked", apilado);
     }
     if (elMobileQuickControls) {
         elMobileQuickControls.className = `mobile-quick-controls ${gridClase}`.trim();
+    }
+    if (elMobileDrawerTitle) {
+        elMobileDrawerTitle.textContent = tituloDrawer;
     }
 
     const bloqueado = estaBloqueadaInteraccion();
@@ -1202,7 +1235,7 @@ function configurarBarraMovil({
     }
 
     if (elMobileCallsToggle) {
-        if (!mostrarDesplegable) {
+        if (!mostrarDesplegable || bloqueado) {
             elMobileCallsToggle.hidden = true;
             if (elActionColumn && elActionColumn.classList.contains("is-open")) {
                 cerrarDrawersMovil();
@@ -1258,7 +1291,7 @@ function renderBotonesCanto() {
         ].filter(s => esCantoEnvidoValido(cantos, s.tipo));
 
         if (subidas.length > 1) {
-            // Cantó Envido -> Quiero, No quiero y menú desplegable "Subir envido"
+            // Hay más de una opción para subir el envido -> Quiero, No quiero y desplegable "Subir envido"
             configurarBarraMovil({
                 apilado: true,
                 gridClase: "is-grid-dropdown",
@@ -1273,10 +1306,11 @@ function renderBotonesCanto() {
                 },
                 mostrarDesplegable: true,
                 textoDesplegable: "Subir envido",
-                claseDesplegable: "is-raise-envido"
+                claseDesplegable: "is-raise-envido",
+                tituloDrawer: "Subir envido"
             });
         } else if (subidas.length === 1) {
-            // Cantó Real Envido -> 3 botones directos sin desplegable: Quiero, No quiero, Falta envido
+            // Cantó Real Envido -> 3 opciones directas sin desplegable: Quiero, No quiero, Falta envido
             configurarBarraMovil({
                 apilado: true,
                 gridClase: "is-grid-3",
@@ -1297,7 +1331,7 @@ function renderBotonesCanto() {
                 mostrarDesplegable: false
             });
         } else {
-            // Cantó Falta Envido -> 2 botones directos sin desplegable: Quiero, No quiero
+            // Cantó Falta Envido -> 2 opciones directas sin desplegable: Quiero, No quiero
             configurarBarraMovil({
                 apilado: true,
                 gridClase: "is-grid-2",
@@ -1314,8 +1348,9 @@ function renderBotonesCanto() {
             });
         }
 
+        // En móvil este bloque no se repite dentro del desplegable porque Quiero/No quiero ya están abajo
         const group = document.createElement("div");
-        group.className = "call-group";
+        group.className = "call-group is-mobile-redundant-response";
         group.innerHTML = `<p class="section-kicker">RESPUESTA DE ENVIDO</p>`;
 
         const pair = document.createElement("div");
@@ -1364,7 +1399,7 @@ function renderBotonesCanto() {
         const etiquetaSubidaMovil = { 1: "Retruco", 2: "Vale cuatro" };
 
         if (puedeSubirTrucoResp) {
-            // Truco o Retruco -> 3 botones directos sin desplegable: Quiero, No quiero y Retruco / Vale cuatro
+            // Truco o Retruco -> 3 opciones directas sin desplegable: Quiero, No quiero y Retruco / Vale cuatro
             configurarBarraMovil({
                 apilado: true,
                 gridClase: "is-grid-3",
@@ -1385,7 +1420,7 @@ function renderBotonesCanto() {
                 mostrarDesplegable: false
             });
         } else {
-            // Vale cuatro -> 2 botones directos sin desplegable: Quiero y No quiero
+            // Vale cuatro -> 2 opciones directas sin desplegable: Quiero y No quiero
             configurarBarraMovil({
                 apilado: true,
                 gridClase: "is-grid-2",
@@ -1459,15 +1494,7 @@ function renderBotonesCanto() {
         return;
     }
 
-    // 3. TURNO NORMAL DEL JUGADOR O ESPERA (Solo aparece el desplegable "Cantos")
-    configurarBarraMovil({
-        apilado: false,
-        gridClase: "",
-        mostrarDesplegable: true,
-        textoDesplegable: "Cantos",
-        claseDesplegable: ""
-    });
-
+    // 3. TURNO NORMAL DEL JUGADOR O ESPERA
     const puedeCantarEnvido =
         esTurnoHumano &&
         juego.resultadosBazas.length === 0 &&
@@ -1480,6 +1507,45 @@ function renderBotonesCanto() {
         !juego.estadoTruco.pendiente &&
         !juego.estadoEnvido.pendiente &&
         (juego.estadoTruco.nivel === 0 || juego.estadoTruco.equipoQuePuedeSubir === "A");
+
+    if (puedeCantarEnvido) {
+        // En 1ra vuelta con envido disponible hay más de una opción -> solo desplegable "Cantos"
+        configurarBarraMovil({
+            apilado: false,
+            gridClase: "",
+            mostrarDesplegable: true,
+            textoDesplegable: "Cantos",
+            claseDesplegable: "",
+            tituloDrawer: "Cantos"
+        });
+    } else if (puedeSubirTruco) {
+        // Ya pasó el envido (o 2da/3ra vuelta): única opción real -> botón directo sin desplegable
+        const botonesTrucoMovil = {
+            0: { texto: "Truco", clase: "is-green" },
+            1: { texto: "Retruco", clase: "is-raise-truco" },
+            2: { texto: "Vale cuatro", clase: "is-raise-truco" }
+        };
+        const btnTruco = botonesTrucoMovil[juego.estadoTruco.nivel];
+        configurarBarraMovil({
+            apilado: false,
+            gridClase: "",
+            accionPrincipal: btnTruco
+                ? {
+                    texto: btnTruco.texto,
+                    clase: btnTruco.clase,
+                    onClick: () => onCantarTruco()
+                }
+                : null,
+            mostrarDesplegable: false
+        });
+    } else {
+        // Turno de Carpincho o sin cantos disponibles -> barra limpia sin desplegable
+        configurarBarraMovil({
+            apilado: false,
+            gridClase: "",
+            mostrarDesplegable: false
+        });
+    }
 
     if (puedeCantarEnvido) {
         const envGroup = document.createElement("div");
