@@ -92,6 +92,7 @@ const elDrawerBackdrop = document.getElementById("drawer-backdrop");
 const elActionColumn = document.getElementById("action-column");
 const elMobileDrawerClose = document.getElementById("mobile-drawer-close");
 const elMobileQuickAction = document.getElementById("mobile-quick-action");
+const elMobileQuickReject = document.getElementById("mobile-quick-reject");
 const elMobileCallsToggle = document.getElementById("mobile-calls-toggle");
 const elMobileCallsToggleLabel = document.getElementById("mobile-calls-toggle-label");
 const elTurnStatus = document.getElementById("turn-status");
@@ -1140,20 +1141,44 @@ function crearFilaEnvido(subidasDisponibles, onSelect) {
     return row;
 }
 
-function actualizarBotonRapidoMovil(config) {
-    if (!elMobileQuickAction) return;
-    if (!config || estaBloqueadaInteraccion()) {
-        elMobileQuickAction.hidden = true;
-        elMobileQuickAction.onclick = null;
-        return;
+function actualizarToggleMenuMovil({ texto, clase = "" }) {
+    if (elMobileCallsToggleLabel) {
+        elMobileCallsToggleLabel.textContent = texto;
     }
-    elMobileQuickAction.hidden = false;
-    elMobileQuickAction.textContent = config.texto;
-    elMobileQuickAction.className = `mobile-quick-btn ${config.clase || ""}`.trim();
-    elMobileQuickAction.onclick = () => {
-        cerrarDrawersMovil();
-        config.onClick();
-    };
+    if (elMobileCallsToggle) {
+        elMobileCallsToggle.className = `mobile-menu-toggle ${clase}`.trim();
+    }
+}
+
+function actualizarBotonRapidoMovil(config, rejectConfig = null) {
+    if (elMobileQuickAction) {
+        if (!config || estaBloqueadaInteraccion()) {
+            elMobileQuickAction.hidden = true;
+            elMobileQuickAction.onclick = null;
+        } else {
+            elMobileQuickAction.hidden = false;
+            elMobileQuickAction.textContent = config.texto;
+            elMobileQuickAction.className = `mobile-quick-btn ${config.clase || ""}`.trim();
+            elMobileQuickAction.onclick = () => {
+                cerrarDrawersMovil();
+                config.onClick();
+            };
+        }
+    }
+
+    if (elMobileQuickReject) {
+        if (!rejectConfig || estaBloqueadaInteraccion()) {
+            elMobileQuickReject.hidden = true;
+            elMobileQuickReject.onclick = null;
+        } else {
+            elMobileQuickReject.hidden = false;
+            elMobileQuickReject.textContent = rejectConfig.texto || "No quiero";
+            elMobileQuickReject.onclick = () => {
+                cerrarDrawersMovil();
+                rejectConfig.onClick();
+            };
+        }
+    }
 }
 
 function renderBotonesCanto() {
@@ -1161,12 +1186,12 @@ function renderBotonesCanto() {
     const deshabilitado = estaBloqueadaInteraccion() || juego.partidaTerminada;
 
     if (juego.partidaTerminada) {
-        if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Opciones";
+        actualizarToggleMenuMovil({ texto: "Opciones" });
         actualizarBotonRapidoMovil({
             texto: "Jugar de nuevo",
             clase: "is-green",
             onClick: reiniciarPartida
-        });
+        }, null);
         elCalls.insertAdjacentHTML("beforeend", `<p class="section-kicker">PARTIDA FINALIZADA</p>`);
         const btnReset = document.createElement("button");
         btnReset.type = "button";
@@ -1184,14 +1209,30 @@ function renderBotonesCanto() {
 
     // 1. RESPUESTA DE ENVIDO
     if (juego.estadoEnvido.pendiente && juego.estadoEnvido.equipoQueDebeResponder === "A") {
-        if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Responder";
-        actualizarBotonRapidoMovil({
-            texto: "Quiero",
-            clase: "is-gold",
-            onClick: () => onResponderEnvido("aceptar")
-        });
-
         const cantos = juego.estadoEnvido.cantos;
+        const subidas = [
+            { tipo: "ENVIDO", titulo: "Envido", sub: "+2 pts" },
+            { tipo: "REAL_ENVIDO", titulo: "Real", sub: "+3 pts" },
+            { tipo: "FALTA_ENVIDO", titulo: "Falta", sub: "Falta" }
+        ].filter(s => esCantoEnvidoValido(cantos, s.tipo));
+
+        const puedeSubirEnvido = subidas.length > 0;
+        actualizarToggleMenuMovil({
+            texto: puedeSubirEnvido ? "Subir envido" : "Opciones",
+            clase: puedeSubirEnvido ? "is-raise-envido" : "is-urgent-options"
+        });
+        actualizarBotonRapidoMovil(
+            {
+                texto: "Quiero",
+                clase: "is-gold",
+                onClick: () => onResponderEnvido("aceptar")
+            },
+            {
+                texto: "No quiero",
+                onClick: () => onResponderEnvido("rechazar")
+            }
+        );
+
         const group = document.createElement("div");
         group.className = "call-group";
         group.innerHTML = `<p class="section-kicker">RESPUESTA DE ENVIDO</p>`;
@@ -1224,13 +1265,7 @@ function renderBotonesCanto() {
         group.appendChild(pair);
         elCalls.appendChild(group);
 
-        const subidas = [
-            { tipo: "ENVIDO", titulo: "Envido", sub: "+2 pts" },
-            { tipo: "REAL_ENVIDO", titulo: "Real", sub: "+3 pts" },
-            { tipo: "FALTA_ENVIDO", titulo: "Falta", sub: "Falta" }
-        ].filter(s => esCantoEnvidoValido(cantos, s.tipo));
-
-        if (subidas.length > 0) {
+        if (puedeSubirEnvido) {
             const subGroup = document.createElement("div");
             subGroup.className = "call-group";
             subGroup.innerHTML = `<p class="section-kicker">REDOBLAR LOS TANTOS</p>`;
@@ -1242,15 +1277,25 @@ function renderBotonesCanto() {
 
     // 2. RESPUESTA DE TRUCO
     if (juego.estadoTruco.pendiente && juego.estadoTruco.equipoQueDebeResponder === "A") {
-        if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Responder";
-        actualizarBotonRapidoMovil({
-            texto: "Quiero",
-            clase: "is-green",
-            onClick: () => onResponderTruco("aceptar")
-        });
-
         const nivel = juego.estadoTruco.nivel;
+        const puedeSubirTrucoResp = nivel < 3;
         const nombresSubida = { 1: "¡Quiero retruco!", 2: "¡Quiero vale cuatro!" };
+
+        actualizarToggleMenuMovil({
+            texto: puedeSubirTrucoResp ? "Subir truco" : "Opciones",
+            clase: puedeSubirTrucoResp ? "is-raise-truco" : "is-urgent-options"
+        });
+        actualizarBotonRapidoMovil(
+            {
+                texto: "Quiero",
+                clase: "is-green",
+                onClick: () => onResponderTruco("aceptar")
+            },
+            {
+                texto: "No quiero",
+                onClick: () => onResponderTruco("rechazar")
+            }
+        );
 
         const group = document.createElement("div");
         group.className = "call-group";
@@ -1283,7 +1328,7 @@ function renderBotonesCanto() {
         pair.appendChild(btnNoQuiero);
         group.appendChild(pair);
 
-        if (nivel < 3) {
+        if (puedeSubirTrucoResp) {
             group.appendChild(crearBotonCanto({
                 titulo: nombresSubida[nivel],
                 subtitulo: `Redoblar la apuesta a ${nivel + 2} tantos`,
@@ -1310,7 +1355,7 @@ function renderBotonesCanto() {
     }
 
     // 3. TURNO NORMAL DEL JUGADOR O ESPERA
-    if (elMobileCallsToggleLabel) elMobileCallsToggleLabel.textContent = "Cantos";
+    actualizarToggleMenuMovil({ texto: "Cantos", clase: "" });
 
     const puedeCantarEnvido =
         esTurnoHumano &&
@@ -1330,15 +1375,15 @@ function renderBotonesCanto() {
             texto: "Truco",
             clase: "is-green",
             onClick: () => onCantarTruco()
-        });
+        }, null);
     } else if (puedeCantarEnvido) {
         actualizarBotonRapidoMovil({
             texto: "Envido",
             clase: "is-gold",
             onClick: () => onCantarEnvido("ENVIDO")
-        });
+        }, null);
     } else {
-        actualizarBotonRapidoMovil(null);
+        actualizarBotonRapidoMovil(null, null);
     }
 
     if (puedeCantarEnvido) {

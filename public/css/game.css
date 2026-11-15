@@ -2058,6 +2058,12 @@ body.game-page {
         gap: 8px;
     }
 
+    .action-column.is-urgent .action-header-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+    }
+
     .turn-status {
         flex: 1;
         min-width: 0;
@@ -2080,6 +2086,13 @@ body.game-page {
         gap: 6px;
     }
 
+    .action-column.is-urgent .mobile-quick-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        width: 100%;
+        gap: 6px;
+    }
+
     .mobile-quick-btn,
     .mobile-menu-toggle {
         height: 36px;
@@ -2094,19 +2107,56 @@ body.game-page {
         cursor: pointer;
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 5px;
+        white-space: nowrap;
+        transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .mobile-quick-btn:active,
+    .mobile-menu-toggle:active {
+        transform: scale(0.97);
     }
 
     .mobile-quick-btn.is-green {
-        background: #2a8a6d;
+        background: linear-gradient(135deg, #278065 0%, #1c624d 100%);
         border-color: #5cd6b1;
         color: #fff;
     }
 
     .mobile-quick-btn.is-gold {
-        background: #c58c24;
-        border-color: var(--gold);
+        background: linear-gradient(135deg, #c98d24 0%, #9f6d16 100%);
+        border-color: #f3c663;
         color: #fff;
+    }
+
+    .mobile-quick-btn.is-reject {
+        background: rgba(200, 82, 59, 0.24);
+        border-color: #e46e57;
+        color: #ffd7cf;
+    }
+
+    .mobile-menu-toggle.is-raise-envido {
+        background: linear-gradient(135deg, rgba(226, 169, 59, 0.36) 0%, rgba(168, 114, 16, 0.3) 100%);
+        border-color: #f3c45d;
+        color: #fff3d1;
+    }
+
+    .mobile-menu-toggle.is-raise-truco {
+        background: linear-gradient(135deg, rgba(224, 134, 42, 0.42) 0%, rgba(168, 78, 22, 0.36) 100%);
+        border-color: #f6ad55;
+        color: #fff2dc;
+    }
+
+    .mobile-menu-toggle.is-urgent-options {
+        background: rgba(244, 239, 226, 0.14);
+        border-color: rgba(226, 169, 59, 0.55);
+        color: #ffe8b8;
+    }
+
+    .mobile-toggle-arrow {
+        display: inline-block;
+        transition: transform 0.18s ease;
     }
 
     .action-column.is-open .mobile-toggle-arrow {
